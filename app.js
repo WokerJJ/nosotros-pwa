@@ -194,6 +194,7 @@ function edit(kind, id, base = {}) {
   form(cfg[0], cfg[1], it || (kind === 'notas' ? { tag: TAGS[0] } : kind === 'planes' ? { cat: filtro ?? 'Citas románticas' } : base), o => {
     const { nueva, ...datos } = o;
     if (nueva) datos.cat = nueva;
+    const dejaDeCompartir = it?.vis === 'Compartida' && datos.vis === 'Privada' && (sesion() || localStorage.getItem('nosotros.pareja'));
     if (it) Object.assign(it, datos);
     else for (const t of kind === 'planes' ? lineas(datos.t) : [datos.t]) {
       const extra = { planes: { done: false, hecho: '', fotos: [], canciones: [] }, presupuestos: { gastos: [], aportes: [] }, listas: { canciones: [] } }[kind];
@@ -202,6 +203,7 @@ function edit(kind, id, base = {}) {
       if (kind === 'presupuestos') abierto = item.id;
       if (kind === 'listas') listaAbierta = item.id;
     }
+    if (dejaDeCompartir) alert('Se quitará del celular de tu pareja al sincronizar, pero pudo haberla visto.');
   }, it && it.id !== 'inicio' ? () => { arr.splice(arr.indexOf(it), 1); (it.fotos || []).forEach(borrarArchivo); } : null);
 }
 $('app').onclick = e => {

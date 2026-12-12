@@ -70,12 +70,14 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 - **Detalle de presupuesto:** frasco, lista de gastos previstos, lista de aportes (quién y cuánto) y botón "+ Gasto"; los aportes se agregan con el botón +.
 - **Primer uso:** diálogo "¿Quiénes son?" con tu nombre, el de tu pareja y la primera salida (opcional). Se edita en Mi zona con "Nosotros dos". Sin primera salida, el encabezado no muestra contador ni mesversario.
 - **Datos ilegibles:** aviso (`.note`) arriba con "Descargar copia dañada"; el botón sigue disponible en Mi zona.
-- **Importar copia:** la confirmación muestra los conteos actuales y los del archivo (incluidas listas, fotos y canciones); una foto que falle no impide restaurar las demás y se avisa cuántas faltaron; los audios no se borran, porque el respaldo previo los usa; antes de reemplazar se guarda un respaldo, descargable en Mi zona ("Descargar respaldo previo").
+- **Importar copia:** es restaurar: al sincronizar, lo importado gana y revive lo borrado (con sesión, la confirmación lo dice). La confirmación muestra los conteos actuales y los del archivo (incluidas listas, fotos y canciones); una foto que falle no impide restaurar las demás y se avisa cuántas faltaron; los audios no se borran, porque el respaldo previo los usa; antes de reemplazar se guarda un respaldo, descargable en Mi zona ("Descargar respaldo previo").
 - **Exportar copia:** si no se puede leer, se avisa y no se descarga; si faltan fotos en el celular, la copia se descarga y se avisa cuántas.
 - **Almacenamiento:** al guardar el primer archivo se pide persistencia al navegador; si la niega, un aviso lo explica.
 - **Botón +:** 56 px, abajo a la derecha; su acción depende de la pestaña; dentro de un presupuesto agrega un aporte.
 - **Navegación:** Planes · Calendario · Música · Ahorros · Mi zona, con iconos de `iconos.js`. Activa = rosa y 600. "Ahorros" es el nombre corto de presupuestos.
 - **Diálogos:** `<dialog>` nativo; Guardar / Cancelar / Borrar. Un dato no válido deja el diálogo abierto con el motivo en `--del` encima de los botones.
+- **Sincronización (Mi zona):** "Conectar" (principal) o "Sincronizar" (principal) y "Desconectar"; debajo, una línea de estado (`role="status"`) que dice si todo subió, cuántos elementos quedaron fuera o si hay que repetir. Desconectar pide confirmación y no borra datos.
+- **Avisos de compartir:** al pasar una nota de compartida a privada se avisa que se quitará del celular de la pareja, pero que pudo verla. Si la cuenta quedó unida a una pareja distinta, se pide confirmación antes de subir; si se rechaza, no se sube nada y se desconecta.
 - **Etiqueta de visibilidad:** candado + "Privada" (borde `--bd`) o corazón + "Compartida" (borde rosa).
 - **Nota informativa (`.note`)** y **estado vacío** amable, nunca pantalla en blanco.
 
@@ -118,14 +120,16 @@ Objetivos ≥ 44 px, `lang="es"`, etiquetas en los inputs, foco visible (contorn
 | D9 | Tema único oscuro negro + morado + rosa | Los colores de los dos; resuelve el pendiente de modo oscuro |
 | D10 | Mesversarios calculados, no guardados | No se desactualizan ni se duplican |
 | D11 | Presupuesto = gastos previstos + aportes; en este celular | Deja ver total, ahorrado y faltante; es un registro, no mueve dinero |
-| D12 | Cada nota es privada (por defecto) o compartida | Transparencia; "compartida" solo la marca hasta que haya sincronización |
+| D12 | Cada nota es privada (por defecto) o compartida | Transparencia; solo las compartidas salen del celular, al sincronizar |
 | D13 | Iconos Phosphor duotone en vez de emojis (reemplaza D4) | Aspecto propio y coherente; sin dependencia en ejecución |
 | D15 | Título, artista y portada por oEmbed | Sin claves ni servidor; si no hay internet queda el nombre escrito |
 | D16 | Sincronización con `fetch` y comparación de tres versiones, sin `supabase-js` ni cola | Pocas llamadas no justifican una dependencia; lo pendiente se deduce comparando con lo último sincronizado |
+| D17 | Ante borrar contra editar se conserva; un borrado de la pareja nunca se lleva fotos ni audios | Perder un recuerdo cuesta más que volver a borrarlo |
 | D14 | Fotos y audios en IndexedDB; canciones en línea solo por enlace | `localStorage` no alcanza; no se descarga contenido de Spotify ni YouTube |
 
 ## 11. Pendientes
-- Sincronización entre los dos (etapa 3).
+- Sincronización: fotos y cambios en vivo.
+- Marcar a la vista los planes y listas que quedaron solo en este celular.
 - Mapa (Leaflet + OpenStreetMap) con pines morados.
 
 ## 12. Cómo cambiar el diseño

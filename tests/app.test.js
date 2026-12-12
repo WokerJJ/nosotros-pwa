@@ -730,3 +730,66 @@ test('si cambió la pareja se pide confirmación antes de subir nada', async () 
     if (acepta) { a.mensajes.length = 0; await sincronizarYa(a); assert.deepStrictEqual(a.mensajes, []); }
   }
 });
+
+test('al pasar una nota compartida a privada se avisa que la pareja pudo verla', async () => {
+  const nota = { id: 'n', t: 'Plan sorpresa', tag: 'De ti', vis: 'Compartida' };
+  const a = await conectado(servidorFalso(), { ...conPlan(), notas: [nota] });
+  const guardar = vis => { a.mensajes.length = 0; a.ver('edit("notas", "n")'); a.enviar({ t: 'Plan sorpresa', tag: 'De ti', vis }); return a.mensajes.join(); };
+  assert.strictEqual(guardar('Compartida'), '');
+  assert.match(guardar('Privada'), /pudo haberla visto/);
+  assert.strictEqual(guardar('Privada'), '');
+});
+
+test('sin haber sincronizado nunca, cambiar la visibilidad no avisa', () => {
+  const a = montar({ datos: { ...datos(), notas: [{ id: 'n', t: 'x', vis: 'Compartida' }] } });
+  a.ver('edit("notas", "n")'); a.enviar({ t: 'x', vis: 'Privada' });
+  assert.deepStrictEqual(a.mensajes, []);
+});
+
+test('un token vencido se renueva antes de sincronizar', async () => {
+  const srv = servidorFalso(), a = await conectado(srv);
+  a.almacen['nosotros.sesion'] = sesionDe({ token: 'viejo', vence: 0 });
+  srv.pedidos.length = 0;
+  await sincronizarYa(a);
+  assert.match(srv.pedidos[0].url, /grant_type=refresh_token/);
+  assert.strictEqual(JSON.parse(a.almacen['nosotros.sesion']).token, 't');
+});
+
+test('con un diálogo abierto no se une nada; se intenta después', async () => {
+  const srv = servidorFalso(), a = await conectado(srv);
+  srv.filas.set('q', { id: 'q', tipo: 'plan', padre_id: null, borrado: false, version: 1, datos: { cat: 'x', t: 'Remoto' } });
+  a.ver('edit("notas")');
+  await a.ver('ponerAlDia()');
+  assert.strictEqual(a.estado().planes.length, 1);
+  a.$('dlg').close();
+  await sincronizarYa(a);
+  assert.strictEqual(a.estado().planes.length, 2);
+});
+
+test('una cuenta sin pareja no sube nada y lo dice', async () => {
+  const srv = servidorFalso(), original = srv.fetch;
+  srv.fetch = async (url, o) => url.includes('/miembros') ? { ok: true, status: 200, text: async () => '[]' } : original(url, o);
+  const a = await conectado(srv);
+  a.ir('zona');
+  assert.match(a.$('app').innerHTML, /todavía no está unida/);
+  assert.strictEqual(subidas(srv).length, 0);
+});
+
+test('se baja todo aunque venga en varias páginas', async () => {
+  const srv = servidorFalso(), original = srv.fetch;
+  const fila = i => ({ id: 'r' + i, tipo: 'plan', padre_id: null, borrado: false, version: 1, datos: { cat: 'x', t: 'R' + i } });
+  srv.fetch = async (url, o) => {
+    const offset = /elementos\?select.*offset=(\d+)/.exec(url)?.[1];
+    if (offset === undefined) return original(url, o);
+    const parte = Array.from({ length: offset === '0' ? 1000 : 5 }, (_, i) => fila(+offset + i));
+    return { ok: true, status: 200, text: async () => JSON.stringify(parte) };
+  };
+  const a = await conectado(srv, { ...conPlan(), planes: [] });
+  assert.strictEqual(a.estado().planes.length, 1005);
+});
+
+test('el service worker guarda todos los archivos que carga la página', () => {
+  const leer = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sw = leer('sw.js');
+  for (const [, f] of leer('index.html').matchAll(/(?:src|href)="([^"]+)"/g)) assert.ok(sw.includes(`'${f}'`), f);
+});
