@@ -320,3 +320,38 @@ test('si la lista se borra durante la subida, se borra el archivo y se avisa', a
   assert.strictEqual(a.archivos.size, 0);
   assert.match(a.mensajes.join(), /ya no existe/);
 });
+
+const foto = 'data:image/jpeg;base64,AA==';
+const conFotos = fotos => ({ ...datos(), planes: [{ id: 'p', t: 'Cena', cat: 'x', fotos }] });
+
+test('exportar e importar conserva las fotos', async () => {
+  const a = montar({ datos: conFotos(['f1']) });
+  a.archivos.set('f1', { data: foto });
+  await a.ver('exportar()');
+  const copia = JSON.parse(a.descargas[0]);
+  const b = montar({ datos: datos() });
+  await importar(b, copia); await esperar();
+  assert.deepStrictEqual(b.estado().planes[0].fotos, ['f1']);
+  assert.strictEqual(b.archivos.get('f1').data, foto);
+});
+
+test('exportar avisa las fotos que faltan y cuando no se puede leer', async () => {
+  const a = montar({ datos: conFotos(['perdida']) });
+  await a.ver('exportar()');
+  assert.match(a.mensajes.join(), /sin 1 foto/);
+  a.sinBase = true; a.mensajes.length = 0;
+  const b = montar({ datos: conFotos(['f1']) });
+  b.sinBase = true;
+  await b.ver('exportar()');
+  assert.match(b.mensajes.join(), /No se pudo exportar/);
+  assert.strictEqual(b.descargas.length, 0);
+});
+
+test('borrar un plan borra sus fotos guardadas', async () => {
+  const a = montar({ datos: conFotos(['f1']) });
+  a.archivos.set('f1', { data: foto });
+  a.pulsar({ e: 'p', k: 'planes' });
+  a.$('dlg').querySelector('#del').onclick();
+  await esperar();
+  assert.strictEqual(a.archivos.size, 0);
+});

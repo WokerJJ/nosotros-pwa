@@ -236,9 +236,13 @@ $('app').onchange = e => {
 };
 // La copia incluye las fotos; los audios no (pesan demasiado).
 async function exportar() {
-  const archivos = {};
-  for (const id of S.planes.flatMap(p => p.fotos)) { const b = await leerArchivo(id); if (b) archivos[id] = await aTexto(b); }
-  descargar(JSON.stringify({ ...S, archivos }), 'nosotros-copia.json');
+  try {
+    const archivos = {};
+    let faltan = 0;
+    for (const id of S.planes.flatMap(p => p.fotos)) { const b = await leerArchivo(id); if (b) archivos[id] = await aTexto(b); else faltan++; }
+    descargar(JSON.stringify({ ...S, archivos }), 'nosotros-copia.json');
+    if (faltan) alert(`La copia se descargó sin ${faltan} foto${faltan === 1 ? ' que ya no está' : 's que ya no están'} en este celular.`);
+  } catch (e) { alert('No se pudo exportar la copia. Inténtalo de nuevo.'); }
 }
 async function restaurarFotos(archivos) {
   try {
