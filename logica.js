@@ -99,6 +99,9 @@ const datosCancion = d => ({
 const lineas = s => String(s).split('\n').map(x => x.trim()).filter(Boolean);
 const idValido = v => typeof v === 'string' && /^[\w-]+$/.test(v);
 
+// Marca de sync.js: no se comparte porque la pareja lo borró y aquí guarda fotos o audios.
+const soloAqui = x => x.soloAqui === true && { soloAqui: true };
+
 // Canciones: un enlace válido o un audio guardado en el celular.
 const canciones = a => !Array.isArray(a) ? [] : a.filter(c => c && (enlace(c.url) || idValido(c.pista)))
   .map(c => ({ id: idSeguro(c.id), t: texto(c.t), ...(enlace(c.url) ? { url: c.url } : { pista: c.pista }),
@@ -115,9 +118,9 @@ function normalizar(d) {
   return {
     nombre: texto(d.nombre),
     pareja: texto(d.pareja),
-    planes: lista(d, 'planes', p => ({ id: idSeguro(p.id), cat: texto(p.cat), t: texto(p.t), done: p.done === true, fecha: fecha(p.fecha), notas: texto(p.notas), hecho: fecha(p.hecho),
+    planes: lista(d, 'planes', p => ({ id: idSeguro(p.id), ...soloAqui(p), cat: texto(p.cat), t: texto(p.t), done: p.done === true, fecha: fecha(p.fecha), notas: texto(p.notas), hecho: fecha(p.hecho),
       fotos: Array.isArray(p.fotos) ? p.fotos.filter(idValido) : [], canciones: canciones(p.canciones) })),
-    listas: d.listas === undefined ? [] : lista(d, 'listas', l => ({ id: idSeguro(l.id), t: texto(l.t), canciones: canciones(l.canciones) })),
+    listas: d.listas === undefined ? [] : lista(d, 'listas', l => ({ id: idSeguro(l.id), ...soloAqui(l), t: texto(l.t), canciones: canciones(l.canciones) })),
     fechas: lista(d, 'fechas', f => ({ id: idSeguro(f.id), t: texto(f.t), fecha: fecha(f.fecha) })),
     notas: lista(d, 'notas', n => ({ id: idSeguro(n.id), t: texto(n.t), tag: texto(n.tag), txt: texto(n.txt), vis: n.vis === 'Compartida' ? 'Compartida' : 'Privada' })),
     presupuestos: d.presupuestos === undefined ? [] : lista(d, 'presupuestos', p => ({

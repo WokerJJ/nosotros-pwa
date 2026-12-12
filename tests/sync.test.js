@@ -1,7 +1,8 @@
 // Unión de datos entre dos celulares, con un servidor falso en memoria.
 const test = require('node:test');
 const assert = require('node:assert');
-const { unir } = require('../sync.js');
+const { unir, aFilas } = require('../sync.js');
+const { normalizar } = require('../logica.js');
 
 const plan = (id, t, extra = {}) => ({ id, cat: 'C', t, done: false, fecha: '', notas: '', hecho: '', fotos: [], canciones: [], ...extra });
 const vacio = (extra = {}) => ({ nombre: '', pareja: '', planes: [], fechas: [], notas: [], presupuestos: [], listas: [], ...extra });
@@ -79,4 +80,61 @@ test('sincronizar dos veces sin cambios no sube nada', () => {
   const [a] = dos(vacio({ planes: [plan('p', 'X')] }), vacio());
   a.sync();
   assert.strictEqual(a.sync().subir.length, 0);
+});
+
+// Los dos celulares parten de lo mismo ya sincronizado.
+const enPar = extra => { const [a, b, s] = dos(vacio(extra), vacio()); a.sync(); b.sync(); return [a, b, s]; };
+const rondas = (a, b) => { a.sync(); b.sync(); a.sync(); b.sync(); };
+const presu = (gastos = []) => ({ id: 'v', t: 'Viaje', tipo: 'Viaje', gastos, aportes: [] });
+const conPresu = () => ({ presupuestos: [presu([{ id: 'g', t: 'Bus', valor: 5 }])] });
+
+test('borrar un presupuesto no gana a un gasto que el otro agregó: se conserva completo', () => {
+  for (const borraPrimero of [true, false]) {
+    const [a, b] = enPar(conPresu());
+    a.S.presupuestos = [];
+    b.S.presupuestos[0].gastos.push({ id: 'g2', t: 'Hotel', valor: 9 });
+    if (borraPrimero) rondas(a, b); else rondas(b, a);
+    for (const c of [a, b]) assert.deepStrictEqual(c.S.presupuestos[0]?.gastos.map(g => g.id).sort(), ['g', 'g2'], `borraPrimero=${borraPrimero}`);
+  }
+});
+
+test('borrar un plan no gana a una edición del otro', () => {
+  for (const borraPrimero of [true, false]) {
+    const [a, b] = enPar({ planes: [plan('p', 'X')] });
+    a.S.planes = [];
+    b.S.planes[0].notas = 'llevar manta';
+    if (borraPrimero) rondas(a, b); else rondas(b, a);
+    for (const c of [a, b]) assert.strictEqual(c.S.planes[0]?.notas, 'llevar manta', `borraPrimero=${borraPrimero}`);
+  }
+});
+
+test('un contenedor sin cambios sí se borra junto con sus hijos', () => {
+  const [a, b, s] = enPar(conPresu());
+  a.S.presupuestos = [];
+  rondas(a, b);
+  assert.strictEqual(b.S.presupuestos.length, 0);
+  assert.ok(s.get('g').borrado);
+});
+
+test('un borrado remoto no elimina un plan con fotos ni una lista con audios: quedan solo aquí', () => {
+  const [a, b, s] = enPar({ planes: [plan('p', 'X', { canciones: [{ id: 'k', t: 'K', url: 'https://youtu.be/abc' }] })], listas: [{ id: 'l', t: 'L', canciones: [] }] });
+  b.S.planes[0].fotos = ['f1'];
+  b.S.listas[0].canciones = [{ id: 'au', t: 'Audio', pista: 'au1' }];
+  b.sync();
+  a.S.planes = []; a.S.listas = [];
+  a.sync();
+  assert.deepStrictEqual(b.sync().sobran, []);
+  rondas(a, b);
+  assert.deepStrictEqual(b.S.planes[0].fotos, ['f1']);
+  assert.strictEqual(b.S.planes[0].canciones.length, 1);
+  assert.strictEqual(b.S.listas[0].canciones[0].pista, 'au1');
+  assert.strictEqual(b.S.planes[0].soloAqui, true);
+  assert.ok(s.get('p').borrado && s.get('l').borrado);
+  assert.strictEqual(a.S.planes.length + a.S.listas.length, 0);
+});
+
+test('lo marcado soloAqui no se sube ni se pierde al normalizar', () => {
+  const S = normalizar(vacio({ planes: [plan('p', 'X', { soloAqui: true })], listas: [{ id: 'l', t: 'L', canciones: [], soloAqui: true }] }));
+  assert.ok(S.planes[0].soloAqui && S.listas[0].soloAqui);
+  assert.deepStrictEqual(aFilas(S), {});
 });

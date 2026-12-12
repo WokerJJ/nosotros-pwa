@@ -5,7 +5,8 @@
 function aFilas(S) {
   const f = {};
   const poner = (tipo, padre_id, { id, fotos, canciones, gastos, aportes, ...datos }) => { f[id] = { id, tipo, padre_id, datos }; };
-  const conCanciones = (tipo, x) => { poner(tipo, null, x); x.canciones.filter(c => c.url).forEach(c => poner('cancion', x.id, c)); };
+  // soloAqui: lo borró la pareja, pero aquí guarda fotos o audios.
+  const conCanciones = (tipo, x) => { if (x.soloAqui) return; poner(tipo, null, x); x.canciones.filter(c => c.url).forEach(c => poner('cancion', x.id, c)); };
   S.planes.forEach(p => conCanciones('plan', p));
   S.listas.forEach(l => conCanciones('lista', l));
   S.fechas.forEach(x => poner('fecha', null, x));
@@ -24,6 +25,8 @@ const BORRADO = 'x'; // marca en la base: ya se sabe que ese id se borró
 
 const COLECCION = { plan: 'planes', lista: 'listas', fecha: 'fechas', nota: 'notas', presupuesto: 'presupuestos' };
 const NUEVO = { plan: () => ({ fotos: [], canciones: [] }), lista: () => ({ canciones: [] }), presupuesto: () => ({ gastos: [], aportes: [] }), fecha: () => ({}), nota: () => ({}) };
+const CONTENEDORES = ['plan', 'lista', 'presupuesto'];
+const contenedor = (S, id) => [...S.planes, ...S.listas, ...S.presupuestos].find(x => x.id === id);
 const hijos = (S, f) => f.tipo === 'cancion' ? [...S.planes, ...S.listas].find(x => x.id === f.padre_id)?.canciones
   : S.presupuestos.find(x => x.id === f.padre_id)?.[f.tipo + 's'];
 
@@ -37,9 +40,34 @@ function aplicar(S, f, quitar) {
     const [x] = arr.splice(i, 1);
     return [...(x.fotos || []), ...[x, ...(x.canciones || [])].map(c => c.pista).filter(Boolean)];
   }
-  if (i >= 0) Object.assign(arr[i], f.datos, { id: f.id });
+  if (i >= 0) { Object.assign(arr[i], f.datos, { id: f.id }); delete arr[i].soloAqui; } // si vuelve, se comparte otra vez
   else arr.push({ ...(NUEVO[f.tipo]?.()), ...f.datos, id: f.id });
   return [];
+}
+
+// Un borrado de la pareja nunca se lleva fotos ni audios: el plan o la lista se queda solo en este celular.
+function quitarRemoto(S, f) {
+  const x = COLECCION[f.tipo] && S[COLECCION[f.tipo]].find(y => y.id === f.id);
+  if (x && (x.fotos?.length || x.canciones?.some(c => c.pista))) { x.soloAqui = true; return []; }
+  return aplicar(S, f, true);
+}
+
+// Un plan, lista o presupuesto se decide con su familia (él y lo que lleva dentro): si un lado lo borró
+// y el otro editó o agregó algo desde la base, se conserva.
+function conservar(L, base, R) {
+  const familias = {};
+  for (const f of [...Object.values(R), ...Object.values(L)]) {
+    const c = CONTENEDORES.includes(f.tipo) ? f.id : f.padre_id;
+    if (c) (familias[c] ||= new Set()).add(f.id);
+  }
+  const cambio = f => !!f && !f.borrado && firma(f.datos) !== base[f.id];
+  const volver = new Set(), revivir = new Set(); // borrado aquí / borrado allá
+  for (const [c, ids] of Object.entries(familias)) {
+    if (!base[c]) continue; // sin base no se sabe qué cambió
+    if (!L[c] && base[c] !== BORRADO && R[c] && !R[c].borrado && [...ids].some(id => cambio(R[id]))) ids.forEach(id => volver.add(id));
+    if (L[c] && R[c]?.borrado && [...ids].some(id => cambio(L[id]))) ids.forEach(id => revivir.add(id));
+  }
+  return { volver, revivir };
 }
 
 // Cada celular sembró los planes con ids distintos: la primera vez se emparejan por categoría y título.
@@ -49,7 +77,7 @@ function emparejar(S, base, remotas) {
   remotas.forEach(r => { if (r.tipo === 'plan' && !r.borrado && !locales.has(r.id)) libres.set(clave(r.datos), r.id); });
   const enServidor = new Set(remotas.map(r => r.id));
   S.planes.forEach(p => {
-    if (base[p.id] || enServidor.has(p.id) || !libres.has(clave(p))) return;
+    if (p.soloAqui || base[p.id] || enServidor.has(p.id) || !libres.has(clave(p))) return;
     const k = clave(p); p.id = libres.get(k); libres.delete(k);
   });
 }
@@ -61,19 +89,23 @@ function unir(S, base, remotas) {
   emparejar(nuevo, base, remotas);
   const L = aFilas(nuevo), R = Object.fromEntries(remotas.map(r => [r.id, r]));
   const subir = [], sobran = [], sig = {};
+  const { volver, revivir } = conservar(L, base, R);
   const orden = f => (COLECCION[(f || {}).tipo] ? 0 : 1); // primero los contenedores
   const ids = [...new Set([...Object.keys(R), ...Object.keys(L), ...Object.keys(base)])].sort((a, b) => orden(R[a] || L[a]) - orden(R[b] || L[b]));
   for (const id of ids) {
-    const l = L[id], r = R[id], b = base[id], vivo = r && !r.borrado;
+    const l = L[id], r = R[id], b = volver.has(id) ? undefined : base[id], vivo = r && !r.borrado;
     let queda = l;
-    if (!l) {
+    const padre = (l || r)?.padre_id;
+    if (padre && contenedor(nuevo, padre)?.soloAqui) { if (r?.borrado) sig[id] = BORRADO; continue; }
+    if (revivir.has(id) && l && r?.borrado) subir.push({ ...l, borrado: false });
+    else if (!l) {
       if (b && b !== BORRADO) { // se borró aquí
         if (vivo) subir.push({ ...r, datos: {}, borrado: true });
         sig[id] = BORRADO; continue;
       }
       if (vivo) { queda = r; sobran.push(...aplicar(nuevo, r)); }
     } else if (b === undefined) {
-      if (r && r.borrado) { sobran.push(...aplicar(nuevo, l, true)); queda = null; }
+      if (r && r.borrado) { sobran.push(...quitarRemoto(nuevo, l)); queda = null; }
       else if (r) {
         const llenos = Object.fromEntries(Object.entries(r.datos).filter(([, v]) => v !== '' && v !== false && v !== null));
         const datos = { ...l.datos, ...llenos };
@@ -81,7 +113,7 @@ function unir(S, base, remotas) {
         if (firma(datos) !== firma(r.datos)) subir.push({ ...queda, borrado: false });
       } else subir.push({ ...l, borrado: false });
     } else if (firma(l.datos) !== b) subir.push({ ...l, borrado: false }); // cambió aquí
-    else if (r && r.borrado) { sobran.push(...aplicar(nuevo, l, true)); queda = null; }
+    else if (r && r.borrado) { sobran.push(...quitarRemoto(nuevo, l)); queda = null; }
     else if (r) { queda = r; aplicar(nuevo, r); }
     else subir.push({ ...l, borrado: false });
     if (queda) sig[id] = firma(queda.datos);
