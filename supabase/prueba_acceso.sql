@@ -47,6 +47,6 @@ do $$ begin
   exception when insufficient_privilege then null; end;
 end $$;
 
-reset role;
-select 'OK' as resultado;
+-- Se descarta todo; si algo falló antes, el script se detiene y no llega al OK.
 rollback;
+select 'OK' as resultado;

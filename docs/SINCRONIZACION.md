@@ -1,6 +1,6 @@
 # Sincronización entre los dos celulares (diseño)
 
-Estado: **propuesto, sin implementar**. El SQL no se ha ejecutado todavía.
+Estado: **etapa 1 aplicada** (2026-12-12): esquema creado, prueba de acceso superada y registro público desactivado. La app todavía no se conecta. Falta crear los dos usuarios y probar el acceso a las fotos desde la app (etapa 4).
 
 ## Objetivo
 Que los dos vean y editen lo mismo, sin perder el "offline primero": la app sigue funcionando sin internet y se pone al día cuando vuelve.
