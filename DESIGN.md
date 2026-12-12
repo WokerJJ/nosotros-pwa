@@ -70,7 +70,7 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 - **Detalle de presupuesto:** frasco, lista de gastos previstos, lista de aportes (quién y cuánto) y botón "+ Gasto"; los aportes se agregan con el botón +.
 - **Primer uso:** diálogo "¿Quiénes son?" con tu nombre, el de tu pareja y la primera salida (opcional). Se edita en Mi zona con "Nosotros dos". Sin primera salida, el encabezado no muestra contador ni mesversario.
 - **Datos ilegibles:** aviso (`.note`) arriba con "Descargar copia dañada"; el botón sigue disponible en Mi zona.
-- **Importar copia:** la confirmación muestra los conteos actuales y los del archivo; antes de reemplazar se guarda un respaldo, descargable en Mi zona ("Descargar respaldo previo").
+- **Importar copia:** la confirmación muestra los conteos actuales y los del archivo (incluidas listas, fotos y canciones); una foto que falle no impide restaurar las demás y se avisa cuántas faltaron; los audios no se borran, porque el respaldo previo los usa; antes de reemplazar se guarda un respaldo, descargable en Mi zona ("Descargar respaldo previo").
 - **Exportar copia:** si no se puede leer, se avisa y no se descarga; si faltan fotos en el celular, la copia se descarga y se avisa cuántas.
 - **Almacenamiento:** al guardar el primer archivo se pide persistencia al navegador; si la niega, un aviso lo explica.
 - **Botón +:** 56 px, abajo a la derecha; su acción depende de la pestaña; dentro de un presupuesto agrega un aporte.

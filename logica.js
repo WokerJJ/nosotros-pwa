@@ -36,7 +36,10 @@ function ponerInicio(S, fecha) {
   else S.fechas.unshift({ id: 'inicio', t: 'Primera salida', fecha });
 }
 
-const conteos = S => `planes ${S.planes.length} · fechas ${S.fechas.length} · notas ${S.notas.length} · presupuestos ${S.presupuestos.length}`;
+const conteos = S => {
+  const suma = (a, k) => a.reduce((n, x) => n + (x[k]?.length || 0), 0);
+  return `planes ${S.planes.length} · fechas ${S.fechas.length} · notas ${S.notas.length} · presupuestos ${S.presupuestos.length} · listas ${S.listas?.length || 0} · fotos ${suma(S.planes, 'fotos')} · canciones ${suma(S.planes, 'canciones') + suma(S.listas || [], 'canciones')}`;
+};
 
 // "hoy" y las fechas van en ISO (AAAA-MM-DD).
 const diff = (s, hoy) => Math.round((parse(s) - parse(hoy)) / 864e5);

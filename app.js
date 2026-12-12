@@ -245,11 +245,12 @@ async function exportar() {
   } catch (e) { alert('No se pudo exportar la copia. Inténtalo de nuevo.'); }
 }
 async function restaurarFotos(archivos) {
-  try {
-    for (const [id, d] of Object.entries(archivos || {}))
-      if (/^[\w-]+$/.test(id) && String(d).startsWith('data:image/')) await guardarArchivo(id, await (await fetch(d)).blob());
-    render();
-  } catch (e) { alert('No se pudieron restaurar todas las fotos.'); }
+  let fallas = 0;
+  for (const [id, d] of Object.entries(archivos || {}))
+    if (/^[\w-]+$/.test(id) && String(d).startsWith('data:image/'))
+      try { await guardarArchivo(id, await (await fetch(d)).blob()); } catch (e) { fallas++; }
+  render();
+  if (fallas) alert(`No se pudo restaurar ${fallas} foto${fallas === 1 ? '' : 's'} de la copia.`);
 }
 $('player').onclick = e => { if (e.target.closest('[data-cerrar]')) cerrarReproductor(); };
 $('fab').onclick = () => tab === 'musica' ? edit('listas') : tab === 'presu' && S.presupuestos.some(p => p.id === abierto) ? mover('aportes') : edit({ planes: 'planes', fechas: 'fechas', presu: 'presupuestos', zona: 'notas' }[tab], undefined, tab === 'fechas' ? { fecha: sel } : {});

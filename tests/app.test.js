@@ -363,3 +363,27 @@ test('al guardar el primer archivo se pide almacenamiento persistente y se avisa
   assert.strictEqual(pedidos, 1);
   assert.strictEqual(a.mensajes.filter(m => /puede borrar/.test(m)).length, 1);
 });
+
+test('los conteos al importar incluyen listas, fotos y canciones', async () => {
+  const d = { ...conLista(), planes: [{ id: 'p', t: 'x', fotos: ['f1', 'f2'], canciones: [{ id: 'k', t: 'y', pista: 'x2' }] }] };
+  const a = montar({ datos: d });
+  a.respuesta = false;
+  await importar(a, datos());
+  assert.match(a.mensajes[0], /Ahora: .*listas 1 · fotos 2 · canciones 2/);
+  assert.match(a.mensajes[0], /Archivo: .*listas 0 · fotos 0 · canciones 0/);
+});
+
+test('una foto dañada no impide restaurar las demás', async () => {
+  const a = montar({ datos: datos(), globales: { fetch: async d => { if (d.endsWith('mala')) throw new Error('dañada'); return { blob: async () => ({ data: d }) }; } } });
+  await importar(a, { ...conFotos(['f1', 'f2']), archivos: { f1: 'data:image/jpeg;base64,mala', f2: foto } });
+  await esperar();
+  assert.deepStrictEqual([...a.archivos.keys()], ['f2']);
+  assert.match(a.mensajes.join(), /No se pudo restaurar 1 foto/);
+});
+
+test('importar conserva los audios que usa el respaldo descargable', async () => {
+  const a = montar({ datos: conLista() });
+  a.archivos.set('x1', { texto: 'audio' });
+  await importar(a, datos()); await esperar();
+  assert.ok(a.archivos.has('x1'));
+});
