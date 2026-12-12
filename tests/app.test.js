@@ -392,3 +392,12 @@ test('importar conserva los audios que usa el respaldo descargable', async () =>
   await importar(a, datos()); await esperar();
   assert.ok(a.archivos.has('x1'));
 });
+
+test('si IndexedDB falla una vez, el siguiente intento vuelve a abrirla', async () => {
+  const a = montar({ datos: datos() });
+  a.sinBase = true;
+  await assert.rejects(a.ver('leerArchivo("x")'), /sin base/);
+  a.sinBase = false;
+  a.archivos.set('x', 1);
+  assert.strictEqual(await a.ver('leerArchivo("x")'), 1);
+});

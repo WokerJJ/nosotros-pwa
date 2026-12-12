@@ -6,7 +6,7 @@ function almacen(modo, accion) {
     const r = indexedDB.open('nosotros', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('archivos');
     r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error);
-  });
+  }).catch(e => { base = null; throw e; }); // no recordar el fallo: se reintenta
   return base.then(db => new Promise((ok, mal) => {
     const t = db.transaction('archivos', modo), r = accion(t.objectStore('archivos'));
     t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => mal(t.error);
