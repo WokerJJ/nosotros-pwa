@@ -203,3 +203,10 @@ test('las marcas del calendario tienen texto para lector de pantalla', () => {
   assert.match(h, /aria-hidden="true">●<\/span><span class="sr">Fecha<\/span>/);
   assert.match(h, /aria-label="10 de marzo, Fecha: Cena"/);
 });
+
+test('el diálogo se nombra con su título', () => {
+  const a = montar({ datos: datos() });
+  a.ver('edit("notas")');
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), /<dialog id="dlg" aria-labelledby="dlg-titulo">/);
+  assert.match(a.$('dlg').innerHTML, /<h3 id="dlg-titulo">Nota</);
+});

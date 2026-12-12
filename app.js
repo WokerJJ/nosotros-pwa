@@ -63,7 +63,7 @@ const enfocar = s => { if (s) document.querySelector(s)?.focus({ preventScroll: 
 function form(title, fields, v, onSave, onDel) {
   const d = $('dlg'), origen = selector(document.activeElement);
   d.onclose = () => enfocar(origen);
-  d.innerHTML = `<form method="dialog"><h3>${esc(title)}</h3>` + fields.map(f => {
+  d.innerHTML = `<form method="dialog"><h3 id="dlg-titulo">${esc(title)}</h3>` + fields.map(f => {
     const val = esc(v[f.k] ?? '');
     const inp = f.type === 'textarea' ? `<textarea name="${f.k}">${val}</textarea>`
       : f.type === 'select' ? `<select name="${f.k}">${f.opts.map(o => `<option${o === v[f.k] ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`
