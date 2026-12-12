@@ -119,7 +119,7 @@ function vPlanes() {
 const MARCAS = { mes: ['♥', 'Mesversario'], fecha: ['●', 'Fecha'], plan: ['◆', 'Plan'] };
 const legible = (f, o = { day: 'numeric', month: 'short' }) => parse(f).toLocaleDateString('es-CO', o);
 function evento(e) {
-  const marca = `<span class="m ${e.tipo}" aria-label="${MARCAS[e.tipo][1]}">${MARCAS[e.tipo][0]}</span>`;
+  const marca = `<span class="m ${e.tipo}" aria-hidden="true">${MARCAS[e.tipo][0]}</span><span class="sr">${MARCAS[e.tipo][1]}</span>`;
   const txt = `<b>${esc(e.t)}</b><small>${e.fecha ? `${legible(e.fecha)} · ${cuando(diff(e.fecha, hoyISO()))}` : 'sin fecha'}</small>`;
   return `<div class="it">${marca}${e.tipo === 'mes' ? `<div class="t">${txt}</div>` : `<button class="t" data-e="${e.id}" data-k="${e.tipo === 'plan' ? 'planes' : 'fechas'}">${txt}</button>`}</div>`;
 }
@@ -132,9 +132,9 @@ function vFechas() {
   h += cs.map(f => {
     if (!f) return '<span></span>';
     const ev = delMes.filter(e => e.fecha === f), tipos = [...new Set(ev.map(e => e.tipo))];
-    return `<button class="dia${f === hoy ? ' hoy' : ''}${f === sel ? ' sel' : ''}" data-d="${f}" aria-pressed="${f === sel}" aria-label="${esc([legible(f, { day: 'numeric', month: 'long' }), ...ev.map(e => e.t)].join(', '))}">${+f.slice(8)}<i>${tipos.map(t => `<span class="m ${t}">${MARCAS[t][0]}</span>`).join('')}</i></button>`;
+    return `<button class="dia${f === hoy ? ' hoy' : ''}${f === sel ? ' sel' : ''}" data-d="${f}" aria-pressed="${f === sel}" aria-label="${esc([legible(f, { day: 'numeric', month: 'long' }), ...ev.map(e => `${MARCAS[e.tipo][1]}: ${e.t}`)].join(', '))}">${+f.slice(8)}<i>${tipos.map(t => `<span class="m ${t}">${MARCAS[t][0]}</span>`).join('')}</i></button>`;
   }).join('') + `</div>`;
-  h += `<p class="leyenda">` + Object.entries(MARCAS).map(([k, [c, n]]) => `<span><span class="m ${k}">${c}</span> ${n}</span>`).join('') + `</p>`;
+  h += `<p class="leyenda">` + Object.entries(MARCAS).map(([k, [c, n]]) => `<span><span class="m ${k}" aria-hidden="true">${c}</span> ${n}</span>`).join('') + `</p>`;
   const delDia = delMes.filter(e => e.fecha === sel);
   if (sel) h += `<h2>${legible(sel, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>` + (delDia.length ? delDia.map(evento).join('') : '<div class="empty">Día libre. Toca + para planear algo.</div>');
   const lim = parse(hoy); lim.setDate(lim.getDate() + 60);

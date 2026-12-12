@@ -84,7 +84,7 @@ Emojis nativos. Icono de la app: corazón blanco sobre morado, maskable.
 Cercana, breve, sin culpa. Confirmar solo acciones destructivas. Fechas legibles: "5 mar · en 4 días". Dinero en pesos colombianos sin decimales ("$ 1.500.000").
 
 ## 9. Accesibilidad
-Objetivos ≥ 44 px, `lang="es"`, etiquetas en los inputs, foco visible (contorno rosa), no depender solo del color, `prefers-reduced-motion` desactiva transiciones.
+Objetivos ≥ 44 px, `lang="es"`, etiquetas en los inputs, foco visible (contorno rosa), no depender solo del color, las marcas ♥ ● ◆ llevan su nombre en texto solo para lector de pantalla (`.sr`), `prefers-reduced-motion` desactiva transiciones.
 
 ## 10. Decisiones registradas
 | # | Decisión | Motivo |

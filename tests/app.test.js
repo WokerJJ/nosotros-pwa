@@ -195,3 +195,11 @@ test('redibujar conserva el scroll de los chips y devuelve el foco', () => {
   a.enviar({ t: 'Nota' });
   assert.strictEqual(a.controles['#fab']?.enfocado, 1);
 });
+
+test('las marcas del calendario tienen texto para lector de pantalla', () => {
+  const a = montar({ datos: { ...datos(), fechas: [{ id: 'f', t: 'Cena', fecha: '2030-03-10' }] } });
+  a.ir('fechas');
+  const h = a.$('app').innerHTML;
+  assert.match(h, /aria-hidden="true">●<\/span><span class="sr">Fecha<\/span>/);
+  assert.match(h, /aria-label="10 de marzo, Fecha: Cena"/);
+});
