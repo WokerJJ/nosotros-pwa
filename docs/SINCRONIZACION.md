@@ -1,6 +1,6 @@
 # Sincronización entre los dos celulares (diseño)
 
-Estado: texto compartido funcionando en el código (`sync.js`, D16). La etapa 1 del esquema está aplicada (2026-12-12). **Falta aplicar [`supabase/002_version.sql`](../supabase/002_version.sql) antes de publicar esta versión** (sin la columna `version` la app no puede sincronizar), crear los dos usuarios y unirlos en `parejas` y `miembros`. Faltan las fotos y los cambios en vivo.
+Estado: texto compartido funcionando (`sync.js`, D16). `esquema.sql` y `002_version.sql` aplicados, prueba de acceso superada y los dos usuarios unidos como pareja. Falta probar con dos celulares, las fotos y los cambios en vivo.
 
 ## Objetivo
 Que los dos vean y editen lo mismo, sin perder el "offline primero": la app sigue funcionando sin internet y se pone al día cuando vuelve.
