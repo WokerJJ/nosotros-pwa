@@ -62,7 +62,7 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 - **Jerarquía de botones:** una sola acción rellena (`--morado`) por vista; secundaria tonal (morado al 35 % sobre `--bg`) o con borde; terciaria solo texto (volver, Editar, Nosotros dos, Cancelar, Borrar). En un presupuesto, la principal es el botón +, que agrega un aporte (no hay un "+ Aporte" aparte que compita); "+ Gasto" es tonal.
 - **Movimiento:** hover aclara y la pulsación encoge a 0,97 (120–160 ms, `cubic-bezier(.2,0,0,1)`), solo sin preferencia de movimiento reducido.
 - **Barra de progreso:** 8 px, relleno degradado morado→rosa, "N de M planes hechos".
-- **Chips:** scroll horizontal, alto 44; activo = morado sólido y `aria-pressed`.
+- **Categorías:** ver §10a (reemplazan a los chips).
 - **Tarjeta (`.it`):** `--sf`, borde `--bd`; el texto es un `<button>` que abre la edición.
 - **Corazón-casilla:** checkbox de 44×44 que muestra ♡ lila; marcado, ♥ rosa. Hecho = tachado + ♥ (no depende solo del color).
 - **Calendario:** cabecera `‹ mes año ›`; semana desde lunes; celdas de 44 px de alto como mínimo. Hoy = borde rosa; seleccionado = relleno morado. Marcas bajo el número: ♥ mesversario (rosa), ● fecha (lila), ◆ plan (texto). La forma distingue el tipo y hay leyenda. Debajo: lista del día y "Lo que viene" (60 días).
@@ -72,13 +72,13 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 - **Datos ilegibles:** aviso (`.note`) arriba con "Descargar copia dañada"; el botón sigue disponible en Mi zona.
 - **Importar copia:** la confirmación muestra los conteos actuales y los del archivo; antes de reemplazar se guarda un respaldo, descargable en Mi zona ("Descargar respaldo previo").
 - **Botón +:** 56 px, abajo a la derecha; su acción depende de la pestaña; dentro de un presupuesto agrega un aporte.
-- **Navegación:** 📝 Planes · 📅 Calendario · 🫙 Presupuestos · 🔒 Mi zona. Activa = rosa y 600.
+- **Navegación:** Planes · Calendario · Música · Ahorros · Mi zona, con iconos de `iconos.js`. Activa = rosa y 600. "Ahorros" es el nombre corto de presupuestos.
 - **Diálogos:** `<dialog>` nativo; Guardar / Cancelar / Borrar. Un dato no válido deja el diálogo abierto con el motivo en `--del` encima de los botones.
 - **Etiqueta de visibilidad:** "🔒 Privada" (borde `--bd`) o "💞 Compartida" (borde rosa).
 - **Nota informativa (`.note`)** y **estado vacío** amable, nunca pantalla en blanco.
 
 ## 7. Iconografía
-Emojis nativos. Icono de la app: corazón blanco sobre morado, maskable.
+Iconos Phosphor duotone (D13). Icono de la app: corazón blanco sobre morado, maskable.
 
 ## 8. Voz y textos
 Cercana, breve, sin culpa. Confirmar solo acciones destructivas. Fechas legibles: "5 mar · en 4 días". Dinero en pesos colombianos sin decimales ("$ 1.500.000").
