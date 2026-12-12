@@ -79,12 +79,30 @@ function enlace(url) {
   return l ? { tipo: 'youtube', url: u.href, embed: `${yt}videoseries?list=${l}&autoplay=1` } : null;
 }
 
+// Dirección pública (oEmbed) donde YouTube y Spotify dan título, autor y portada de un enlace.
+function consulta(url) {
+  const e = enlace(url);
+  if (!e) return null;
+  if (e.tipo === 'spotify') return 'https://open.spotify.com/oembed?url=' + encodeURIComponent(e.embed.replace('/embed/', '/'));
+  const id = /\/embed\/(?!videoseries)([\w-]+)/.exec(e.embed), lista = /list=([\w-]+)/.exec(e.embed);
+  const pagina = id ? `https://www.youtube.com/watch?v=${id[1]}` : `https://www.youtube.com/playlist?list=${lista[1]}`;
+  return 'https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(pagina);
+}
+const esPortada = v => typeof v === 'string' && /^https:\/\/(i\.ytimg\.com|[\w-]+\.(spotifycdn\.com|scdn\.co))\/[\w./-]+$/.test(v);
+// La respuesta es de un tercero: solo se toman textos y una portada de sus propios servidores.
+const datosCancion = d => ({
+  titulo: texto(d && d.title).slice(0, 120),
+  artista: texto(d && d.author_name).replace(/ - (Topic|Tema)$/, '').slice(0, 80),
+  portada: d && esPortada(d.thumbnail_url) ? d.thumbnail_url : ''
+});
+
 const lineas = s => String(s).split('\n').map(x => x.trim()).filter(Boolean);
 const idValido = v => typeof v === 'string' && /^[\w-]+$/.test(v);
 
 // Canciones: un enlace válido o un audio guardado en el celular.
 const canciones = a => !Array.isArray(a) ? [] : a.filter(c => c && (enlace(c.url) || idValido(c.pista)))
-  .map(c => ({ id: idSeguro(c.id), t: texto(c.t), ...(enlace(c.url) ? { url: c.url } : { pista: c.pista }) }));
+  .map(c => ({ id: idSeguro(c.id), t: texto(c.t), ...(enlace(c.url) ? { url: c.url } : { pista: c.pista }),
+    ...(texto(c.artista) && { artista: c.artista }), ...(esPortada(c.portada) && { portada: c.portada }) }));
 
 function lista(d, k, limpiar) {
   if (!Array.isArray(d[k]) || !d[k].every(x => x && typeof x === 'object')) throw new Error(`Copia inválida: ${k}`);
@@ -141,4 +159,4 @@ function eventos(S, desde, hasta) {
   return ev.filter(e => e.fecha && e.fecha >= desde && e.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
-if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, fechaValida, FECHA_MIN, FECHA_MAX, normalizar, dinero, pesos, resumen, aportantes, ponerInicio, conteos, diff, cuando, proximoMesversario, resumenTxt, mesversarioEn, celdas, eventos, legible, enlace, lineas };
+if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, fechaValida, FECHA_MIN, FECHA_MAX, normalizar, dinero, pesos, resumen, aportantes, ponerInicio, conteos, diff, cuando, proximoMesversario, resumenTxt, mesversarioEn, celdas, eventos, legible, enlace, consulta, datosCancion, lineas };

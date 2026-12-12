@@ -98,6 +98,12 @@ Objetivos ≥ 44 px, `lang="es"`, etiquetas en los inputs, foco visible (contorn
 - **Calendario:** en el mes actual se muestra "Desde hoy"; en otro mes, lo de ese mes. Las fechas de otro año muestran el año. Un plan hecho aparece el día en que se hizo.
 - **Agregar planes:** uno o varios (uno por línea), con categoría existente o nueva.
 
+## 10b. Canciones y botones
+- **Tarjeta de canción:** portada 48×48 (radio 10), título, "artista · origen" y ▶ rosa; toda la tarjeta reproduce. Quitar: ✕ fina y gris en un círculo de 44 px.
+- **Datos del enlace:** título, artista y portada se toman del oEmbed de YouTube o Spotify (D15). La portada carga desde sus servidores al ver la lista.
+- **Reproductor de enlaces:** visible y de al menos 200 px de alto en YouTube. No se separa el audio ni suena con la app oculta: lo prohíben sus políticas. Para solo audio, subir archivos.
+- **Botón +:** icono "plus" bold de 26 px, centrado.
+
 ## 10. Decisiones registradas
 | # | Decisión | Motivo |
 |---|---|---|
@@ -114,6 +120,7 @@ Objetivos ≥ 44 px, `lang="es"`, etiquetas en los inputs, foco visible (contorn
 | D11 | Presupuesto = gastos previstos + aportes; en este celular | Deja ver total, ahorrado y faltante; es un registro, no mueve dinero |
 | D12 | Cada nota es privada (por defecto) o compartida | Transparencia; "compartida" solo la marca hasta que haya sincronización |
 | D13 | Iconos Phosphor duotone en vez de emojis (reemplaza D4) | Aspecto propio y coherente; sin dependencia en ejecución |
+| D15 | Título, artista y portada por oEmbed | Sin claves ni servidor; si no hay internet queda el nombre escrito |
 | D14 | Fotos y audios en IndexedDB; canciones en línea solo por enlace | `localStorage` no alcanza; no se descarga contenido de Spotify ni YouTube |
 
 ## 11. Pendientes

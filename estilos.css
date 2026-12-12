@@ -130,4 +130,13 @@ label.btn{position:relative}
 .fotos .mas .ico{width:24px;height:24px;margin:0 0 4px}
 .ahora b{min-width:0;font-size:14px;font-weight:500;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 html:has(#player:not([hidden])){scroll-padding-bottom:calc(var(--player,240px) + 150px + env(safe-area-inset-bottom))}
+.fab{display:grid;place-items:center}
+.fab .ico{width:26px;height:26px;margin:0}
+.pista{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:none;border:0;padding:2px 0;text-align:left}
+.pista>.ico{width:22px;height:22px;margin:0;color:var(--rosa)}
+.caratula{width:48px;height:48px;border-radius:10px;object-fit:cover;flex:none;display:grid;place-items:center;background:var(--bg);color:var(--lila)}
+.caratula .ico{width:22px;height:22px;margin:0}
+.redondo.quitar{color:var(--mu)}
+.redondo.quitar .ico{width:16px;height:16px}
+.ahora .redondo .ico{width:16px;height:16px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
