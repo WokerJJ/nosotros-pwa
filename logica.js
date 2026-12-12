@@ -2,6 +2,9 @@
 'use strict';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
+// Id fijo para los planes iniciales: así dos instalaciones no los duplican al unirse.
+const idSemilla = (cat, t) => 'plan-' + t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 59);
+
 const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const esFecha = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(parse(s)) === s;
@@ -10,7 +13,7 @@ const FECHA_MIN = '2000-01-01', FECHA_MAX = '2100-12-31';
 const fechaValida = s => esFecha(s) && s >= FECHA_MIN && s <= FECHA_MAX; // para lo que se escribe en un campo
 
 const texto = v => typeof v === 'string' ? v : '';
-const idSeguro = v => typeof v === 'string' && /^[\w-]+$/.test(v) ? v : uid();
+const idSeguro = v => typeof v === 'string' && /^[\w-]+$/.test(v) ? v.slice(0, 64) : uid(); // 64: máximo del servidor
 const fecha = v => esFecha(v) ? v : '';
 
 const monto = v => Number.isFinite(v) && v > 0 ? Math.round(v) : 0;
@@ -99,6 +102,9 @@ const datosCancion = d => ({
 const lineas = s => String(s).split('\n').map(x => x.trim()).filter(Boolean);
 const idValido = v => typeof v === 'string' && /^[\w-]+$/.test(v);
 
+// Marca de sync.js: no se comparte porque la pareja lo borró y aquí guarda fotos o audios.
+const soloAqui = x => x.soloAqui === true && { soloAqui: true };
+
 // Canciones: un enlace válido o un audio guardado en el celular.
 const canciones = a => !Array.isArray(a) ? [] : a.filter(c => c && (enlace(c.url) || idValido(c.pista)))
   .map(c => ({ id: idSeguro(c.id), t: texto(c.t), ...(enlace(c.url) ? { url: c.url } : { pista: c.pista }),
@@ -115,9 +121,9 @@ function normalizar(d) {
   return {
     nombre: texto(d.nombre),
     pareja: texto(d.pareja),
-    planes: lista(d, 'planes', p => ({ id: idSeguro(p.id), cat: texto(p.cat), t: texto(p.t), done: p.done === true, fecha: fecha(p.fecha), notas: texto(p.notas), hecho: fecha(p.hecho),
+    planes: lista(d, 'planes', p => ({ id: idSeguro(p.id), ...soloAqui(p), cat: texto(p.cat), t: texto(p.t), done: p.done === true, fecha: fecha(p.fecha), notas: texto(p.notas), hecho: fecha(p.hecho),
       fotos: Array.isArray(p.fotos) ? p.fotos.filter(idValido) : [], canciones: canciones(p.canciones) })),
-    listas: d.listas === undefined ? [] : lista(d, 'listas', l => ({ id: idSeguro(l.id), t: texto(l.t), canciones: canciones(l.canciones) })),
+    listas: d.listas === undefined ? [] : lista(d, 'listas', l => ({ id: idSeguro(l.id), ...soloAqui(l), t: texto(l.t), canciones: canciones(l.canciones) })),
     fechas: lista(d, 'fechas', f => ({ id: idSeguro(f.id), t: texto(f.t), fecha: fecha(f.fecha) })),
     notas: lista(d, 'notas', n => ({ id: idSeguro(n.id), t: texto(n.t), tag: texto(n.tag), txt: texto(n.txt), vis: n.vis === 'Compartida' ? 'Compartida' : 'Privada' })),
     presupuestos: d.presupuestos === undefined ? [] : lista(d, 'presupuestos', p => ({
@@ -159,4 +165,4 @@ function eventos(S, desde, hasta) {
   return ev.filter(e => e.fecha && e.fecha >= desde && e.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
-if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, fechaValida, FECHA_MIN, FECHA_MAX, normalizar, dinero, pesos, resumen, aportantes, ponerInicio, conteos, diff, cuando, proximoMesversario, resumenTxt, mesversarioEn, celdas, eventos, legible, enlace, consulta, datosCancion, lineas };
+if (typeof module !== 'undefined') module.exports = { uid, idSemilla, parse, iso, esFecha, fechaValida, FECHA_MIN, FECHA_MAX, normalizar, dinero, pesos, resumen, aportantes, ponerInicio, conteos, diff, cuando, proximoMesversario, resumenTxt, mesversarioEn, celdas, eventos, legible, enlace, consulta, datosCancion, lineas };

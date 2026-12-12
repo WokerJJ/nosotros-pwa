@@ -1,6 +1,6 @@
 # Nosotros
 
-PWA para parejas: planes por hacer juntos, calendario con fechas y mesversarios, presupuestos compartidos, notas, fotos y música. Funciona sin conexión y guarda todo en el dispositivo; no hay servidor ni sincronización.
+PWA para parejas: planes por hacer juntos, calendario con fechas y mesversarios, presupuestos compartidos, notas, fotos y música. Funciona sin conexión y guarda todo en el dispositivo; si los dos conectan su cuenta, lo compartido se sincroniza entre sus celulares con Supabase.
 
 Sin dependencias ni build: HTML, CSS y JavaScript.
 
@@ -9,6 +9,10 @@ Sin dependencias ni build: HTML, CSS y JavaScript.
 - Textos, fechas y listas: `localStorage`.
 - Fotos y audios: IndexedDB. Las fotos van en la copia exportada; los audios no.
 - El navegador puede borrar estos datos si le falta espacio: la app pide almacenamiento persistente, pero conviene exportar copias.
+
+## Sincronización
+
+Opcional, desde «Mi zona» → «Conectar». No hay registro: las dos cuentas y la pareja se crean a mano en Supabase. Las notas privadas, las fotos y los audios no salen del celular. Reglas, límites y pasos para montar la base (`supabase/esquema.sql` y luego `supabase/002_version.sql`) en [docs/SINCRONIZACION.md](docs/SINCRONIZACION.md).
 
 ## Servicios de terceros
 
@@ -36,6 +40,8 @@ node --test
 - `app.js`: vistas y eventos.
 - `recuerdos.js`: detalle del plan, música y reproductor.
 - `media.js`: fotos y audios en IndexedDB.
+- `sync.js`: unión de los datos de los dos celulares y llamadas a Supabase.
+- `supabase/`: esquema, migraciones y prueba de acceso.
 - `iconos.js` y `estilos.css`: iconos y estilos.
 - `tests/`: pruebas de la lógica y de la app con un DOM mínimo.
 - `sw.js`: caché offline; al cambiar un archivo cacheado, sube `V`.

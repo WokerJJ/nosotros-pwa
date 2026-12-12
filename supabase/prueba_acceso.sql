@@ -28,6 +28,25 @@ do $$ begin
   exception when insufficient_privilege then null; end;
 end $$;
 
+-- Control de versión (002_version.sql): lo escrito sobre una versión vieja no entra.
+do $$ declare n int; begin
+  update elementos set datos = '{"t":"nuevo"}', version = 1 where id = 'p1';
+  get diagnostics n = row_count;
+  assert n = 1 and (select version from elementos where id = 'p1') = 2, 'una escritura al día debe entrar y sumar 1';
+  update elementos set datos = '{"t":"viejo"}', version = 1 where id = 'p1';
+  get diagnostics n = row_count;
+  assert n = 0, 'entró una escritura vieja';
+  -- Igual por el camino que usa la app (upsert).
+  insert into elementos (pareja_id, id, tipo, version) values ('11111111-1111-1111-1111-111111111111', 'p1', 'plan', 1)
+    on conflict (pareja_id, id) do update set datos = excluded.datos, version = excluded.version;
+  get diagnostics n = row_count;
+  assert n = 0, 'entró un upsert viejo';
+  insert into elementos (pareja_id, id, tipo, version) values ('11111111-1111-1111-1111-111111111111', 'p1', 'plan', 2)
+    on conflict (pareja_id, id) do update set datos = excluded.datos, version = excluded.version;
+  get diagnostics n = row_count;
+  assert n = 1 and (select version from elementos where id = 'p1') = 3, 'un upsert al día debe entrar';
+end $$;
+
 -- C (tercero) no ve ni cambia lo de A
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}';
 do $$ declare n int; begin

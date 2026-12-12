@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const codigo = ['logica.js', 'iconos.js', 'media.js', 'recuerdos.js', 'app.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
+const codigo = ['logica.js', 'iconos.js', 'media.js', 'recuerdos.js', 'sync.js', 'app.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
 
 function elemento() {
   let html = '', hijos = {};
@@ -40,7 +40,7 @@ function montar({ datos, crudo, hoy = '2030-03-10', almacen = {}, navigator = {}
   const Reloj = class extends Date { constructor(...a) { super(...(a.length ? a : [app.hoy + 'T12:00:00'])); } };
   const $ = id => ids[id] ||= elemento();
   const ctx = vm.createContext({
-    console, Date: Reloj, scrollTo() {}, setTimeout() {}, navigator, indexedDB: baseFalsa(app),
+    console, Date: Reloj, TextEncoder, scrollTo() {}, setTimeout() {}, navigator, indexedDB: baseFalsa(app),
     FileReader: class { readAsDataURL(b) { this.result = b.data; setImmediate(() => this.onload()); } },
     fetch: async d => ({ blob: async () => ({ data: d }) }),
     ...globales,
@@ -52,6 +52,7 @@ function montar({ datos, crudo, hoy = '2030-03-10', almacen = {}, navigator = {}
     localStorage: {
       getItem: k => k in almacen ? almacen[k] : null,
       setItem: (k, v) => { if (app.lleno) throw new Error('QuotaExceededError'); almacen[k] = String(v); },
+      removeItem: k => { delete almacen[k]; },
       key: i => Object.keys(almacen)[i] ?? null,
       get length() { return Object.keys(almacen).length; }
     }
@@ -434,4 +435,361 @@ test('una categoría llamada "Todas" se puede abrir', () => {
   assert.match(a.$('app').innerHTML, /data-plan="p"/);
   a.pulsar({ cats: '1' });
   assert.match(a.$('app').innerHTML, /class="cats"/);
+});
+
+test('conectar desde Mi zona sube lo compartido y deja fuera las notas privadas', async () => {
+  const pedidos = [];
+  const respuesta = (ok, v) => ({ ok, status: ok ? 200 : 400, text: async () => v === undefined ? '' : JSON.stringify(v) });
+  const fetch = async (url, o) => {
+    pedidos.push({ url, cuerpo: o.body && JSON.parse(o.body) });
+    if (url.includes('grant_type=password')) return respuesta(true, { access_token: 't', refresh_token: 'r', expires_in: 3600, user: { id: 'u', email: 'a@prueba.test' } });
+    if (url.includes('/miembros')) return respuesta(true, [{ pareja_id: 'pa' }]);
+    return respuesta(true, o.body ? JSON.parse(o.body) : []);
+  };
+  const d = datos();
+  d.notas = [{ id: 'n', t: 'Secreto', tag: 'De ti', txt: '', vis: 'Privada' }];
+  const a = montar({ datos: d, globales: { fetch } });
+  a.ir('zona');
+  a.pulsar({}, 'entrar');
+  a.enviar({ correo: 'a@prueba.test', clave: 'solo-de-prueba' });
+  await esperar();
+  const subida = pedidos.find(p => p.url.includes('on_conflict')).cuerpo;
+  assert.deepStrictEqual(subida.map(f => f.id), ['v']);
+  assert.match(a.$('app').innerHTML, /Sincronizado a las/);
+  assert.ok(!('nosotros.sesion' in a.almacen) === false);
+  assert.ok(!JSON.stringify(a.almacen).includes('solo-de-prueba'));
+});
+
+// Supabase de mentira: sesión, pareja y la tabla `elementos` en memoria.
+function servidorFalso() {
+  const srv = { filas: new Map(), pedidos: [], pareja: 'pa', vencida: false, falla: null };
+  const respuesta = (status, v) => ({ ok: status < 300, status, text: async () => v === undefined ? '' : JSON.stringify(v) });
+  srv.fetch = async (url, o = {}) => {
+    if (url.startsWith('data:')) return { blob: async () => ({ data: url }) };
+    const cuerpo = o.body && JSON.parse(o.body);
+    srv.pedidos.push({ url, cuerpo, cabeceras: o.headers });
+    const fallo = srv.falla?.(url, cuerpo);
+    if (fallo) return respuesta(fallo);
+    if (url.includes('/auth/v1/token')) return srv.vencida ? respuesta(400) : respuesta(200, { access_token: 't', refresh_token: 'r', expires_in: 3600, user: { id: 'u', email: 'a@prueba.test' } });
+    if (url.includes('/auth/v1/logout')) return respuesta(204);
+    if (url.includes('/miembros')) return respuesta(200, [{ pareja_id: srv.pareja }]);
+    if (!cuerpo) return respuesta(200, [...srv.filas.values()].map(f => structuredClone(f)));
+    const hechas = cuerpo.filter(f => !srv.filas.has(f.id) || srv.filas.get(f.id).version === f.version);
+    for (const f of hechas) srv.filas.set(f.id, { ...structuredClone(f), version: srv.filas.has(f.id) ? f.version + 1 : f.version });
+    return respuesta(201, hechas.map(f => ({ id: f.id })));
+  };
+  return srv;
+}
+const sesionDe = (extra = {}) => JSON.stringify({ usuario: 'u', correo: 'a@prueba.test', token: 't', renovar: 'r', vence: 4e12, ...extra });
+const conPlan = () => ({ ...datos(), presupuestos: [], planes: [{ id: 'p', t: 'Cena', cat: 'x' }] });
+async function conectado(srv, d = conPlan(), almacen = {}) {
+  almacen['nosotros.sesion'] = sesionDe();
+  const a = montar({ datos: d, almacen, globales: { fetch: (...x) => srv.fetch(...x) } });
+  await esperar();
+  return a;
+}
+async function sincronizarYa(a) { a.ir('zona'); a.pulsar({}, 'sinc'); await esperar(); }
+
+test('desconectar o una sesión vencida no borra la base: lo borrado sin sesión sigue borrado', async () => {
+  for (const salida of ['desconectar', 'vencida']) {
+    const srv = servidorFalso(), a = await conectado(srv);
+    if (salida === 'desconectar') { a.ir('zona'); a.pulsar({}, 'salir'); }
+    else { srv.vencida = true; a.almacen['nosotros.sesion'] = sesionDe({ vence: 0 }); await sincronizarYa(a); }
+    assert.ok(!('nosotros.sesion' in a.almacen), salida);
+    a.ver('S.planes = []; save()');
+    srv.vencida = false; a.almacen['nosotros.sesion'] = sesionDe();
+    await sincronizarYa(a);
+    assert.strictEqual(a.estado().planes.length, 0, salida);
+    assert.strictEqual(srv.filas.get('p').borrado, true, salida);
+  }
+});
+
+test('la base de otro usuario o de otra pareja no se usa', async () => {
+  for (const ajena of [{ usuario: 'otro', pareja: 'pa' }, { usuario: 'u', pareja: 'otra' }]) {
+    const srv = servidorFalso();
+    srv.filas.set('p', { id: 'p', tipo: 'plan', padre_id: null, borrado: false, version: 1, datos: { cat: 'x', t: 'Cena' } });
+    const a = await conectado(srv, { ...conPlan(), planes: [] }, { 'nosotros.base': JSON.stringify({ ...ajena, ids: { p: 'algo' } }) });
+    assert.strictEqual(a.estado().planes.length, 1);
+    assert.strictEqual(srv.filas.get('p').borrado, false);
+  }
+});
+
+const largo = 'a'.repeat(13000);
+
+test('un elemento demasiado grande conserva la base: la versión corta del servidor no lo pisa', async () => {
+  const srv = servidorFalso(), a = await conectado(srv, { ...conPlan(), planes: [{ id: 'p', t: 'Cena', cat: 'x', notas: 'corta' }] });
+  a.ver(`S.planes[0].notas = '${largo}'; save()`);
+  await sincronizarYa(a); await sincronizarYa(a);
+  assert.strictEqual(a.estado().planes[0].notas, largo);
+  assert.strictEqual(srv.filas.get('p').datos.notas, 'corta');
+  assert.match(a.$('app').innerHTML, /demasiado/);
+});
+
+test('no se suben los hijos de un contenedor omitido', async () => {
+  const srv = servidorFalso();
+  const a = await conectado(srv, { ...datos(), presupuestos: [{ id: 'v', t: largo, tipo: 'Viaje', gastos: [{ id: 'g', t: 'Bus', valor: 5 }], aportes: [] }] });
+  assert.ok(!srv.filas.has('v') && !srv.filas.has('g'));
+  assert.ok(!('g' in JSON.parse(a.almacen['nosotros.base']).ids));
+  assert.strictEqual(a.estado().presupuestos[0].gastos.length, 1);
+});
+
+const subidas = srv => srv.pedidos.filter(p => p.url.includes('on_conflict'));
+const fallaSubida = url => url.includes('on_conflict') && 500;
+
+test('si la subida falla, lo recibido ya quedó en la base: borrarlo después sí se comparte', async () => {
+  const srv = servidorFalso();
+  srv.filas.set('q', { id: 'q', tipo: 'plan', padre_id: null, borrado: false, version: 1, datos: { cat: 'x', t: 'De la pareja' } });
+  srv.falla = fallaSubida;
+  const a = await conectado(srv);
+  assert.strictEqual(a.estado().planes.length, 2);
+  a.ver("S.planes = S.planes.filter(p => p.id !== 'q'); save()");
+  srv.falla = null;
+  await sincronizarYa(a);
+  assert.strictEqual(a.estado().planes.length, 1);
+  assert.strictEqual(srv.filas.get('q').borrado, true);
+});
+
+test('la base se guarda después de cada lote subido', async () => {
+  const srv = servidorFalso();
+  let lotes = 0;
+  srv.falla = url => url.includes('on_conflict') && ++lotes === 2 && 500;
+  const notas = Array.from({ length: 600 }, (_, i) => ({ id: 'n' + i, t: 'Nota', vis: 'Compartida' }));
+  const a = await conectado(srv, { ...datos(), presupuestos: [], notas });
+  assert.strictEqual(Object.keys(JSON.parse(a.almacen['nosotros.base']).ids).length, 500);
+});
+
+test('importar es restaurar: lo importado gana, revive lo borrado y conserva las fotos', async () => {
+  const srv = servidorFalso(), a = await conectado(srv);
+  srv.filas.set('p', { ...srv.filas.get('p'), datos: {}, borrado: true, version: 2 });
+  const copia = { ...conPlan(), planes: [{ id: 'p', t: 'Cena', cat: 'x', notas: 'de la copia', fotos: ['f1'], soloAqui: true }], archivos: { f1: foto } };
+  await importar(a, copia); await esperar();
+  await sincronizarYa(a); await sincronizarYa(a);
+  assert.strictEqual(a.estado().planes[0]?.notas, 'de la copia');
+  assert.ok(a.archivos.has('f1'));
+  assert.strictEqual(srv.filas.get('p').borrado, false);
+  assert.strictEqual(srv.filas.get('p').datos.notas, 'de la copia');
+});
+
+test('una copia con planes de otros ids se empareja y gana, sin duplicar ni traerse lo que no toca', async () => {
+  const srv = servidorFalso(), a = await conectado(srv);
+  await importar(a, { ...conPlan(), planes: [{ id: 'viejo', t: 'Cena', cat: 'x', notas: 'copia' }] });
+  await sincronizarYa(a);
+  assert.deepStrictEqual(a.estado().planes.map(p => [p.id, p.notas]), [['p', 'copia']]);
+  assert.strictEqual(srv.filas.get('p').datos.notas, 'copia');
+});
+
+// Retiene la primera petición que cumpla `cual` hasta llamar a soltar().
+function retener(srv, cual) {
+  const original = srv.fetch;
+  let soltar, retenida = false;
+  srv.fetch = async (url, o = {}) => {
+    if (!retenida && cual(url, o)) { retenida = true; await new Promise(r => { soltar = r; }); }
+    return original(url, o);
+  };
+  return () => soltar();
+}
+
+test('importar o desconectar con una sincronización en curso: esa ya no escribe', async () => {
+  for (const corte of ['importar', 'desconectar', 'otra pestaña']) {
+    const srv = servidorFalso();
+    srv.filas.set('q', { id: 'q', tipo: 'plan', padre_id: null, borrado: false, version: 1, datos: { cat: 'x', t: 'Remoto' } });
+    const soltar = retener(srv, url => url.includes('/elementos?select'));
+    const a = await conectado(srv);
+    if (corte === 'importar') await importar(a, { ...conPlan(), planes: [] });
+    else if (corte === 'desconectar') { a.ir('zona'); a.pulsar({}, 'salir'); }
+    else a.oyentes.storage({ key: 'nosotros.v1' });
+    const antes = [a.almacen['nosotros.v1'], a.almacen['nosotros.base']];
+    soltar(); await esperar();
+    assert.deepStrictEqual([a.almacen['nosotros.v1'], a.almacen['nosotros.base']], antes, corte);
+    assert.strictEqual(subidas(srv).length, 0, corte);
+  }
+});
+
+test('desconectar mientras sube no escribe la base ni manda más lotes', async () => {
+  const srv = servidorFalso(), soltar = retener(srv, url => url.includes('on_conflict'));
+  const notas = Array.from({ length: 600 }, (_, i) => ({ id: 'n' + i, t: 'Nota', vis: 'Compartida' }));
+  const a = await conectado(srv, { ...datos(), presupuestos: [], notas });
+  a.ir('zona'); a.pulsar({}, 'salir');
+  const antes = a.almacen['nosotros.base'];
+  soltar(); await esperar();
+  assert.strictEqual(a.almacen['nosotros.base'], antes);
+  assert.strictEqual(subidas(srv).length, 1);
+});
+
+const respaldos = a => Object.keys(a.almacen).filter(k => k.startsWith('nosotros.v1.respaldo.')).map(k => JSON.parse(a.almacen[k]));
+
+test('antes de la primera unión se aparta un respaldo, y solo entonces', async () => {
+  const srv = servidorFalso();
+  srv.filas.set('q', { id: 'q', tipo: 'plan', padre_id: null, borrado: false, version: 1, datos: { cat: 'x', t: 'Remoto' } });
+  const a = await conectado(srv);
+  assert.deepStrictEqual(respaldos(a).map(r => r.planes.map(p => p.id)), [['p']]);
+  await sincronizarYa(a);
+  assert.strictEqual(respaldos(a).length, 1);
+});
+
+test('si no se puede guardar el respaldo, la primera unión no cambia ni sube nada', async () => {
+  const srv = servidorFalso(), almacen = { 'nosotros.sesion': sesionDe() };
+  const a = montar({ datos: conPlan(), almacen, globales: { fetch: srv.fetch } });
+  a.lleno = true;
+  await esperar();
+  assert.strictEqual(subidas(srv).length, 0);
+  assert.ok(!('nosotros.base' in a.almacen));
+});
+
+test('si la primera subida falla, el reintento no repite el respaldo', async () => {
+  const srv = servidorFalso();
+  srv.falla = fallaSubida;
+  const a = await conectado(srv);
+  await sincronizarYa(a);
+  assert.strictEqual(respaldos(a).length, 1);
+});
+
+test('el tamaño se mide en bytes, no en letras', async () => {
+  const srv = servidorFalso();
+  const a = await conectado(srv, { ...conPlan(), planes: [{ id: 'p', t: 'Cena', cat: 'x', notas: 'ñ'.repeat(7000) }] });
+  assert.ok(!srv.filas.has('p'));
+  await sincronizarYa(a);
+  assert.match(a.$('app').innerHTML, /salvo 1/);
+});
+
+test('una fila que el servidor rechaza no frena las demás, ni sube sus hijos', async () => {
+  const srv = servidorFalso();
+  srv.falla = (url, cuerpo) => url.includes('on_conflict') && cuerpo.some(f => f.id === 'malo') && 400;
+  const planes = ['p1', 'p2', 'p3'].map(id => ({ id, t: id, cat: 'x' }));
+  const presupuestos = [{ id: 'malo', t: 'V', tipo: 'Viaje', gastos: [{ id: 'g', t: 'Bus', valor: 5 }], aportes: [] }];
+  const a = await conectado(srv, { ...datos(), planes, presupuestos });
+  assert.deepStrictEqual([...srv.filas.keys()].sort(), ['p1', 'p2', 'p3']);
+  const ids = JSON.parse(a.almacen['nosotros.base']).ids;
+  assert.ok(ids.p1 && !ids.malo && !ids.g);
+  await sincronizarYa(a);
+  assert.strictEqual(a.estado().presupuestos[0].gastos.length, 1);
+  assert.match(a.$('app').innerHTML, /salvo 1/);
+});
+
+test('una fila cambiada en el servidor mientras se subía se rechaza y no se anota en la base', async () => {
+  const srv = servidorFalso(), a = await conectado(srv);
+  const base = () => JSON.parse(a.almacen['nosotros.base']).ids.p, antes = base();
+  const soltar = retener(srv, url => url.includes('on_conflict'));
+  a.ver("S.planes[0].notas = 'mía'; save()");
+  await sincronizarYa(a);
+  srv.filas.set('p', { ...srv.filas.get('p'), version: 7, datos: { ...srv.filas.get('p').datos, notas: 'de la pareja' } });
+  soltar(); await esperar();
+  assert.strictEqual(srv.filas.get('p').datos.notas, 'de la pareja');
+  assert.strictEqual(base(), antes);
+  assert.match(a.$('app').innerHTML, /vuelve a sincronizar/);
+  const p = subidas(srv).at(-1);
+  assert.match(p.url, /select=id/);
+  assert.match(p.cabeceras.Prefer, /return=representation/);
+  await sincronizarYa(a);
+  assert.strictEqual(srv.filas.get('p').version, 8);
+  assert.ok(srv.pedidos.some(x => /elementos\?select=[^&]*version/.test(x.url)));
+});
+
+test('la migración de versión rechaza escrituras viejas sin tocar la versión al insertar', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', '002_version.sql'), 'utf8');
+  assert.match(sql, /add column version bigint not null default 1/);
+  assert.match(sql, /before update on elementos/);
+  assert.match(sql, /new\.version <> old\.version then return null/);
+  assert.doesNotMatch(sql, /before insert/i);
+});
+
+test('los planes sembrados tienen el mismo id en cada instalación, sin repetir', () => {
+  const ids = () => montar().estado().planes.map(p => p.id);
+  const uno = ids();
+  assert.deepStrictEqual(ids(), uno);
+  assert.strictEqual(new Set(uno).size, uno.length);
+  assert.ok(uno.every(id => /^[\w-]{1,64}$/.test(id)));
+});
+
+test('un celular que ya tenía ids aleatorios los conserva al cargar', () => {
+  const a = montar({ datos: { ...datos(), planes: [{ id: 'k3j9x2', t: 'Salir por un helado', cat: 'Citas románticas' }] } });
+  assert.strictEqual(a.estado().planes[0].id, 'k3j9x2');
+});
+
+test('desconectar revoca la sesión en el servidor, y sin red desconecta igual', async () => {
+  for (const sinRed of [false, true]) {
+    const srv = servidorFalso(), a = await conectado(srv);
+    if (sinRed) srv.fetch = async () => { throw new Error('sin red'); };
+    a.ir('zona'); a.pulsar({}, 'salir');
+    assert.ok(!('nosotros.sesion' in a.almacen));
+    await esperar();
+    const salida = srv.pedidos.find(p => p.url.includes('/auth/v1/logout'));
+    assert.strictEqual(salida?.cabeceras.Authorization, sinRed ? undefined : 'Bearer t');
+  }
+});
+
+test('si cambió la pareja se pide confirmación antes de subir nada', async () => {
+  for (const acepta of [false, true]) {
+    const srv = servidorFalso(), a = await conectado(srv);
+    a.respuesta = acepta; a.mensajes.length = 0; srv.pedidos.length = 0;
+    srv.pareja = 'nueva'; srv.filas.clear();
+    await sincronizarYa(a);
+    assert.match(a.mensajes.join(), /pareja distinta/);
+    assert.strictEqual(subidas(srv).length, acepta ? 1 : 0);
+    assert.strictEqual('nosotros.sesion' in a.almacen, acepta);
+    if (acepta) { a.mensajes.length = 0; await sincronizarYa(a); assert.deepStrictEqual(a.mensajes, []); }
+  }
+});
+
+test('al pasar una nota compartida a privada se avisa que la pareja pudo verla', async () => {
+  const nota = { id: 'n', t: 'Plan sorpresa', tag: 'De ti', vis: 'Compartida' };
+  const a = await conectado(servidorFalso(), { ...conPlan(), notas: [nota] });
+  const guardar = vis => { a.mensajes.length = 0; a.ver('edit("notas", "n")'); a.enviar({ t: 'Plan sorpresa', tag: 'De ti', vis }); return a.mensajes.join(); };
+  assert.strictEqual(guardar('Compartida'), '');
+  assert.match(guardar('Privada'), /pudo haberla visto/);
+  assert.strictEqual(guardar('Privada'), '');
+});
+
+test('sin haber sincronizado nunca, cambiar la visibilidad no avisa', () => {
+  const a = montar({ datos: { ...datos(), notas: [{ id: 'n', t: 'x', vis: 'Compartida' }] } });
+  a.ver('edit("notas", "n")'); a.enviar({ t: 'x', vis: 'Privada' });
+  assert.deepStrictEqual(a.mensajes, []);
+});
+
+test('un token vencido se renueva antes de sincronizar', async () => {
+  const srv = servidorFalso(), a = await conectado(srv);
+  a.almacen['nosotros.sesion'] = sesionDe({ token: 'viejo', vence: 0 });
+  srv.pedidos.length = 0;
+  await sincronizarYa(a);
+  assert.match(srv.pedidos[0].url, /grant_type=refresh_token/);
+  assert.strictEqual(JSON.parse(a.almacen['nosotros.sesion']).token, 't');
+});
+
+test('con un diálogo abierto no se une nada; se intenta después', async () => {
+  const srv = servidorFalso(), a = await conectado(srv);
+  srv.filas.set('q', { id: 'q', tipo: 'plan', padre_id: null, borrado: false, version: 1, datos: { cat: 'x', t: 'Remoto' } });
+  a.ver('edit("notas")');
+  await a.ver('ponerAlDia()');
+  assert.strictEqual(a.estado().planes.length, 1);
+  a.$('dlg').close();
+  await sincronizarYa(a);
+  assert.strictEqual(a.estado().planes.length, 2);
+});
+
+test('una cuenta sin pareja no sube nada y lo dice', async () => {
+  const srv = servidorFalso(), original = srv.fetch;
+  srv.fetch = async (url, o) => url.includes('/miembros') ? { ok: true, status: 200, text: async () => '[]' } : original(url, o);
+  const a = await conectado(srv);
+  a.ir('zona');
+  assert.match(a.$('app').innerHTML, /todavía no está unida/);
+  assert.strictEqual(subidas(srv).length, 0);
+});
+
+test('se baja todo aunque venga en varias páginas', async () => {
+  const srv = servidorFalso(), original = srv.fetch;
+  const fila = i => ({ id: 'r' + i, tipo: 'plan', padre_id: null, borrado: false, version: 1, datos: { cat: 'x', t: 'R' + i } });
+  srv.fetch = async (url, o) => {
+    const offset = /elementos\?select.*offset=(\d+)/.exec(url)?.[1];
+    if (offset === undefined) return original(url, o);
+    const parte = Array.from({ length: offset === '0' ? 1000 : 5 }, (_, i) => fila(+offset + i));
+    return { ok: true, status: 200, text: async () => JSON.stringify(parte) };
+  };
+  const a = await conectado(srv, { ...conPlan(), planes: [] });
+  assert.strictEqual(a.estado().planes.length, 1005);
+});
+
+test('el service worker guarda todos los archivos que carga la página', () => {
+  const leer = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sw = leer('sw.js');
+  for (const [, f] of leer('index.html').matchAll(/(?:src|href)="([^"]+)"/g)) assert.ok(sw.includes(`'${f}'`), f);
 });
