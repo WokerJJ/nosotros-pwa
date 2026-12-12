@@ -793,3 +793,19 @@ test('el service worker guarda todos los archivos que carga la página', () => {
   const sw = leer('sw.js');
   for (const [, f] of leer('index.html').matchAll(/(?:src|href)="([^"]+)"/g)) assert.ok(sw.includes(`'${f}'`), f);
 });
+
+test('un plan que se repite cuenta cada toque y permite quitar la última', () => {
+  const d = datos();
+  d.planes = [{ id: 'h', cat: 'Citas románticas', t: 'Helado', done: false, fecha: '', notas: '', hecho: '', fotos: [], canciones: [], repite: true, veces: [] }];
+  const a = montar({ datos: d });
+  a.pulsar({ mas: 'h' });
+  a.pulsar({ mas: 'h' });
+  let p = a.estado().planes[0];
+  assert.strictEqual(p.veces.length, 2);
+  assert.strictEqual(p.done, true);
+  assert.strictEqual(p.hecho, '2030-03-10');
+  a.pulsar({ menos: 'h' });
+  a.pulsar({ menos: 'h' });
+  p = a.estado().planes[0];
+  assert.deepStrictEqual([p.veces.length, p.done, p.hecho], [0, false, '']);
+});

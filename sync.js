@@ -72,8 +72,18 @@ function conservar(L, base, R) {
   return { volver, revivir };
 }
 
+// Si los dos sumaron veces desde la última vez, se juntan las de ambos.
+const juntarVeces = (mias, suyas) => mias.veces && suyas.veces ? [...new Set([...mias.veces, ...suyas.veces])] : null;
+function sumarVeces(S, l, r) {
+  const veces = juntarVeces(l.datos, r.datos), p = veces && S.planes.find(x => x.id === l.id);
+  if (!p || !l.datos.repite) return l;
+  ponerAlDiaVeces(p, veces);
+  return { ...l, datos: { ...l.datos, veces: p.veces, done: p.done, hecho: p.hecho } };
+}
+const ponerAlDiaVeces = typeof ponerVeces === 'function' ? ponerVeces : require('./logica.js').ponerVeces;
+
 const semilla = typeof idSemilla === 'function' ? idSemilla : require('./logica.js').idSemilla;
-const sinTocar = p => !p.done && !p.fecha && !p.hecho && !p.notas && !p.fotos.length && !p.canciones.length;
+const sinTocar = p => !p.repite && !p.done && !p.fecha && !p.hecho && !p.notas && !p.fotos.length && !p.canciones.length;
 
 // Los celulares de antes sembraron los planes con ids aleatorios: la primera vez se emparejan por categoría y título.
 function emparejar(S, base, remotas) {
@@ -127,10 +137,13 @@ function unir(S, base, remotas) {
       else if (r) {
         const llenos = Object.fromEntries(Object.entries(r.datos).filter(([, v]) => v !== '' && v !== false && v !== null));
         const datos = { ...l.datos, ...llenos };
-        queda = { ...r, datos }; aplicar(nuevo, queda);
-        if (firma(datos) !== firma(r.datos)) subir.push({ ...queda, borrado: false });
+        queda = sumarVeces(nuevo, { ...r, datos }, r); aplicar(nuevo, queda);
+        if (firma(queda.datos) !== firma(r.datos)) subir.push({ ...queda, borrado: false });
       } else subir.push({ ...l, borrado: false });
-    } else if (firma(l.datos) !== b) subir.push({ ...l, borrado: false }); // cambió aquí
+    } else if (firma(l.datos) !== b) { // cambió aquí
+      if (vivo && firma(r.datos) !== b) queda = sumarVeces(nuevo, l, r); // y allá también
+      subir.push({ ...queda, borrado: false });
+    }
     else if (r && r.borrado) { sobran.push(...quitarRemoto(nuevo, l)); queda = null; }
     else if (r) { queda = r; aplicar(nuevo, r); }
     else subir.push({ ...l, borrado: false });

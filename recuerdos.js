@@ -10,7 +10,8 @@ const listaCanciones = a => a.length ? a.map(filaCancion).join('') : '<div class
 
 function vPlan(p) {
   return boton('data-volver="plan"', 'volver', 'Volver') +
-    `<div class="it${p.done ? ' done' : ''}"><input type="checkbox" class="corazon" aria-label="Hecho: ${esc(p.t)}" data-c="${p.id}"${p.done ? ' checked' : ''}><span class="t"><b>${esc(p.t)}</b>${p.done && p.hecho ? `<small>Lo hicimos el ${legible(p.hecho, hoyISO(), { day: 'numeric', month: 'long', year: 'numeric' })}</small>` : p.fecha ? `<small>Planeado para el ${legible(p.fecha, hoyISO())}</small>` : ''}</span><button class="btn" data-e="${p.id}" data-k="planes">Editar</button></div>` +
+    `<div class="it${tachado(p)}">${corazon(p)}<span class="t"><b>${esc(p.t)}</b>${p.repite && p.done ? `<small>Van ${vecesTxt(p.veces.length)}</small>` : p.done && p.hecho ? `<small>Lo hicimos el ${legible(p.hecho, hoyISO(), { day: 'numeric', month: 'long', year: 'numeric' })}</small>` : p.fecha ? `<small>Planeado para el ${legible(p.fecha, hoyISO())}</small>` : ''}</span><button class="btn" data-e="${p.id}" data-k="planes">Editar</button></div>` +
+    (p.repite && p.done ? `<h2>Las veces</h2><div class="note">${p.veces.slice(-10).reverse().map(v => legible(v.slice(0, 10), hoyISO(), { day: 'numeric', month: 'long' })).join(' · ')}</div><div class="row"><button class="btn" data-menos="${p.id}">Quitar la última</button></div>` : '') +
     (p.notas ? `<div class="note">${esc(p.notas)}</div>` : '') +
     `<h2>Fotos</h2><div class="fotos">${p.fotos.map(f => `<button data-foto="${f}" aria-label="Ver foto"><img data-img="${f}" alt="Recuerdo de ${esc(p.t)}"></button>`).join('')}<label class="mas">${ICO.foto}Agregar<input type="file" accept="image/*" multiple id="fotos" class="sr"></label></div>` +
     `<h2>Canciones</h2>${listaCanciones(p.canciones)}<div class="row">${boton('data-nueva="enlace"', 'nota', 'Agregar canción')}</div>`;

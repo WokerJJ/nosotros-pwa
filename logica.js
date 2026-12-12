@@ -99,6 +99,15 @@ const datosCancion = d => ({
   portada: d && esPortada(d.thumbnail_url) ? d.thumbnail_url : ''
 });
 
+// Planes que se repiten: cada vez es "AAAA-MM-DD#id", para que dos celulares puedan sumar sin pisarse.
+const esVez = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}#\w+$/.test(v) && esFecha(v.slice(0, 10));
+// El plan queda hecho mientras tenga veces, con la fecha de la más reciente.
+function ponerVeces(p, veces) {
+  p.veces = [...new Set(veces)].sort();
+  p.done = p.veces.length > 0;
+  p.hecho = p.done ? p.veces[p.veces.length - 1].slice(0, 10) : '';
+}
+
 const lineas = s => String(s).split('\n').map(x => x.trim()).filter(Boolean);
 const idValido = v => typeof v === 'string' && /^[\w-]+$/.test(v);
 
@@ -122,7 +131,8 @@ function normalizar(d) {
     nombre: texto(d.nombre),
     pareja: texto(d.pareja),
     planes: lista(d, 'planes', p => ({ id: idSeguro(p.id), ...soloAqui(p), cat: texto(p.cat), t: texto(p.t), done: p.done === true, fecha: fecha(p.fecha), notas: texto(p.notas), hecho: fecha(p.hecho),
-      fotos: Array.isArray(p.fotos) ? p.fotos.filter(idValido) : [], canciones: canciones(p.canciones) })),
+      fotos: Array.isArray(p.fotos) ? p.fotos.filter(idValido) : [], canciones: canciones(p.canciones),
+      ...(typeof p.repite === 'boolean' && { repite: p.repite, veces: Array.isArray(p.veces) ? p.veces.filter(esVez) : [] }) })),
     listas: d.listas === undefined ? [] : lista(d, 'listas', l => ({ id: idSeguro(l.id), ...soloAqui(l), t: texto(l.t), canciones: canciones(l.canciones) })),
     fechas: lista(d, 'fechas', f => ({ id: idSeguro(f.id), t: texto(f.t), fecha: fecha(f.fecha) })),
     notas: lista(d, 'notas', n => ({ id: idSeguro(n.id), t: texto(n.t), tag: texto(n.tag), txt: texto(n.txt), vis: n.vis === 'Compartida' ? 'Compartida' : 'Privada' })),
@@ -165,4 +175,4 @@ function eventos(S, desde, hasta) {
   return ev.filter(e => e.fecha && e.fecha >= desde && e.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
-if (typeof module !== 'undefined') module.exports = { uid, idSemilla, parse, iso, esFecha, fechaValida, FECHA_MIN, FECHA_MAX, normalizar, dinero, pesos, resumen, aportantes, ponerInicio, conteos, diff, cuando, proximoMesversario, resumenTxt, mesversarioEn, celdas, eventos, legible, enlace, consulta, datosCancion, lineas };
+if (typeof module !== 'undefined') module.exports = { uid, idSemilla, parse, iso, esFecha, fechaValida, FECHA_MIN, FECHA_MAX, normalizar, dinero, pesos, resumen, aportantes, ponerInicio, conteos, diff, cuando, proximoMesversario, resumenTxt, mesversarioEn, celdas, eventos, legible, enlace, consulta, datosCancion, lineas, ponerVeces };
