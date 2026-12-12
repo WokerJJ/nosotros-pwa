@@ -118,8 +118,8 @@ label:has(input[type=file]):focus-within{outline:2px solid var(--rosa);outline-o
 body:has(#player:not([hidden])){padding-bottom:calc(var(--player,240px) + 150px + env(safe-area-inset-bottom))}
 body:has(#player:not([hidden])) .fab{bottom:calc(var(--player,240px) + 79px + env(safe-area-inset-bottom))}
 /* recuerdos y música */
-[data-volver],.btn[data-f],.it>.btn{border-color:transparent}
-[data-volver],.btn[data-f]{padding-inline:4px}
+[data-volver],[data-cats],.it>.btn{border-color:transparent}
+[data-volver],[data-cats]{padding-inline:4px}
 .it>.btn{flex:none}
 .row [data-borrar-lista]{margin-left:auto}
 .it small .ico,.note .ico{width:14px;height:14px;vertical-align:-2px}

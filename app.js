@@ -1,19 +1,19 @@
 'use strict';
 const KEY = 'nosotros.v1';
-const CATS = { // el emoji ya no se muestra: el icono sale de iconos.js (D13)
-  'Citas románticas': ['🕯️', ['Ver juntos el atardecer','Tener una cita bajo las estrellas','Hacer un picnic para dos','Ir a cenar a un restaurante bonito','Ver películas','Cocinar juntos','Salir por un helado','Tener una cita de café','Bailar una canción romántica','Escribirnos cartas de amor','Ver el amanecer juntos','Tener citas sorpresa']],
-  'Momentos tiernos': ['🥹', ['Darnos un beso bajo la lluvia','Hacernos muchas fotos juntos','Tener una canción que sea nuestra','Intercambiar sacos o camisas','Darnos besitos en la frente','Crear una playlist juntos','Crear una cajita de recuerdos','Celebrar nuestros meses juntos','Tener apodos cariñosos','Abrazarnos sin ningún motivo','Escribirnos pequeñas notas de amor']],
-  'Aventuras y diversión': ['🎢', ['Hacer un viaje improvisado','Ir a un parque de diversiones','Hacer una caminata por la naturaleza','Visitar pueblos nuevos','Ir a un glamping','Hacer un viaje por carretera','Ir a jugar bolos','Hacer una noche de juegos','Aprender a bailar juntos','Probar algo que ninguno haya hecho']],
-  'Planes de pareja': ['🌙', ['Contarnos nuestros sueños y metas','Hablar de nuestro futuro','Aprender algo nuevo juntos','Hacer ejercicio juntos','Hacer una lista de lugares por conocer','Apoyarnos en nuestros proyectos','Acompañarnos en los días difíciles','Orar juntos','Celebrar nuestros logros','Crear tradiciones solamente nuestras']],
-  'Momentos románticos y coquetos': ['❤️', ['Tener una noche romántica con velas','Hacernos una sesión de fotos','Sorprendernos con detalles','Pasar un día entero juntos','Preparar una noche especial','Tener una cita elegante']],
-  'Sueños por cumplir': ['✈️', ['Conocer una playa juntos','Hacer nuestro primer viaje como pareja','Conocer una ciudad nueva','Ver la nieve juntos','Hacer un viaje en carretera','Conocer otro país','Celebrar nuestros cumpleaños juntos','Pasar una Navidad juntos','Recibir el Año Nuevo juntos','Visitar un lugar que siempre hayamos soñado']],
-  'Pequeños detalles que enamoran': ['💌', ['Recibir flores sin motivo especial','Que me dediques una canción','Que me abraces por detrás','Que me tomes de la mano al caminar','Recordar pequeños detalles del otro','Celebrar San Valentín juntos','Tener citas incluso después de muchos años','Elegirnos y cuidarnos todos los días']]
+const CATS = { // el icono de cada categoría sale de iconos.js (D13)
+  'Citas románticas': ['Ver juntos el atardecer','Tener una cita bajo las estrellas','Hacer un picnic para dos','Ir a cenar a un restaurante bonito','Ver películas','Cocinar juntos','Salir por un helado','Tener una cita de café','Bailar una canción romántica','Escribirnos cartas de amor','Ver el amanecer juntos','Tener citas sorpresa'],
+  'Momentos tiernos': ['Darnos un beso bajo la lluvia','Hacernos muchas fotos juntos','Tener una canción que sea nuestra','Intercambiar sacos o camisas','Darnos besitos en la frente','Crear una playlist juntos','Crear una cajita de recuerdos','Celebrar nuestros meses juntos','Tener apodos cariñosos','Abrazarnos sin ningún motivo','Escribirnos pequeñas notas de amor'],
+  'Aventuras y diversión': ['Hacer un viaje improvisado','Ir a un parque de diversiones','Hacer una caminata por la naturaleza','Visitar pueblos nuevos','Ir a un glamping','Hacer un viaje por carretera','Ir a jugar bolos','Hacer una noche de juegos','Aprender a bailar juntos','Probar algo que ninguno haya hecho'],
+  'Planes de pareja': ['Contarnos nuestros sueños y metas','Hablar de nuestro futuro','Aprender algo nuevo juntos','Hacer ejercicio juntos','Hacer una lista de lugares por conocer','Apoyarnos en nuestros proyectos','Acompañarnos en los días difíciles','Orar juntos','Celebrar nuestros logros','Crear tradiciones solamente nuestras'],
+  'Momentos románticos y coquetos': ['Tener una noche romántica con velas','Hacernos una sesión de fotos','Sorprendernos con detalles','Pasar un día entero juntos','Preparar una noche especial','Tener una cita elegante'],
+  'Sueños por cumplir': ['Conocer una playa juntos','Hacer nuestro primer viaje como pareja','Conocer una ciudad nueva','Ver la nieve juntos','Hacer un viaje en carretera','Conocer otro país','Celebrar nuestros cumpleaños juntos','Pasar una Navidad juntos','Recibir el Año Nuevo juntos','Visitar un lugar que siempre hayamos soñado'],
+  'Pequeños detalles que enamoran': ['Recibir flores sin motivo especial','Que me dediques una canción','Que me abraces por detrás','Que me tomes de la mano al caminar','Recordar pequeños detalles del otro','Celebrar San Valentín juntos','Tener citas incluso después de muchos años','Elegirnos y cuidarnos todos los días']
 };
 const TAGS = ['De ti', 'Ideas de detalles', 'Personal'];
 
 function seed() {
   const planes = [];
-  for (const [cat, [, items]] of Object.entries(CATS)) for (const t of items) planes.push({ id: uid(), cat, t, done: false, fecha: '', notas: '', hecho: '', fotos: [], canciones: [] });
+  for (const [cat, items] of Object.entries(CATS)) for (const t of items) planes.push({ id: uid(), cat, t, done: false, fecha: '', notas: '', hecho: '', fotos: [], canciones: [] });
   return { nombre: '', pareja: '', planes, fechas: [
     { id: 'inicio', t: 'Primera salida', fecha: '' }
   ], notas: [], presupuestos: [], listas: [] };
@@ -41,7 +41,7 @@ function load() {
   }
   return seed();
 }
-let S = load(), tab = 'planes', filtro = 'Todas', abierto = null; // abierto: id del presupuesto en detalle
+let S = load(), tab = 'planes', filtro = null, abierto = null; // filtro: categoría abierta; abierto: id del presupuesto en detalle
 let sel = iso(new Date()), mes = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 const $ = id => document.getElementById(id);
@@ -113,9 +113,9 @@ const avance = ps => `<span class="bar"><i style="width:${ps.length ? ps.filter(
 function vPlanes() {
   const plan = S.planes.find(p => p.id === planAbierto);
   if (plan) return vPlan(plan);
-  if (filtro !== 'Todas') {
+  if (filtro !== null) {
     const ps = S.planes.filter(p => p.cat === filtro);
-    return `<button class="btn" data-f="Todas">${ICO.volver}Categorías</button><h2>${ICO[filtro] || ICO.otra} ${esc(filtro)}</h2>` + (ps.length ? ps.map(filaPlan).join('') : '<div class="empty">Sin planes aquí. Toca + para agregar.</div>');
+    return `<button class="btn" data-cats="1">${ICO.volver}Categorías</button><h2>${ICO[filtro] || ICO.otra} ${esc(filtro)}</h2>` + (ps.length ? ps.map(filaPlan).join('') : '<div class="empty">Sin planes aquí. Toca + para agregar.</div>');
   }
   return `<div>${S.planes.filter(p => p.done).length} de ${S.planes.length} planes hechos</div>${avance(S.planes)}<div class="cats">` + categorias().map(c => {
     const ps = S.planes.filter(p => p.cat === c);
@@ -187,7 +187,7 @@ const presuF = [{ k: 't', label: 'Para qué', req: 1 }, { k: 'tipo', label: 'Tip
 function edit(kind, id, base = {}) {
   const arr = S[kind], it = arr.find(x => x.id === id);
   const cfg = { planes: ['Plan', planF(it)], fechas: ['Fecha', fechaF], notas: ['Nota', notaF], presupuestos: ['Presupuesto', presuF], listas: ['Lista', listaF] }[kind];
-  form(cfg[0], cfg[1], it || (kind === 'notas' ? { tag: TAGS[0] } : kind === 'planes' ? { cat: filtro === 'Todas' ? 'Citas románticas' : filtro } : base), o => {
+  form(cfg[0], cfg[1], it || (kind === 'notas' ? { tag: TAGS[0] } : kind === 'planes' ? { cat: filtro ?? 'Citas románticas' } : base), o => {
     const { nueva, ...datos } = o;
     if (nueva) datos.cat = nueva;
     if (it) Object.assign(it, datos);
@@ -205,6 +205,7 @@ $('app').onclick = e => {
   if (t.dataset.c) { const p = S.planes.find(x => x.id === t.dataset.c); p.done = t.checked; if (t.checked && !p.hecho) p.hecho = hoyISO(); save(); render(); }
   else if (clicRecuerdos(t)) return;
   else if (f) { filtro = f.dataset.f; render(); }
+  else if (t.closest('[data-cats]')) { filtro = null; render(); }
   else if (c) edit(c.dataset.k || { planes: 'planes', zona: 'notas' }[tab], c.dataset.e);
   else if (t.closest('[data-p]')) { abierto = t.closest('[data-p]').dataset.p; render(); scrollTo(0, 0); }
   else if (t.closest('[data-x]')) { const x = t.closest('[data-x]'); mover(x.dataset.k, x.dataset.x); }
@@ -256,7 +257,7 @@ async function restaurarFotos(archivos) {
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => document.documentElement.style.setProperty('--player', $('player').offsetHeight + 'px')).observe($('player'));
 $('player').onclick = e => { if (e.target.closest('[data-cerrar]')) cerrarReproductor(); };
 $('fab').onclick = () => tab === 'musica' ? edit('listas') : tab === 'presu' && S.presupuestos.some(p => p.id === abierto) ? mover('aportes') : edit({ planes: 'planes', fechas: 'fechas', presu: 'presupuestos', zona: 'notas' }[tab], undefined, tab === 'fechas' ? { fecha: sel } : {});
-$('nav').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; abierto = planAbierto = listaAbierta = null; filtro = 'Todas'; render(); scrollTo(0, 0); } };
+$('nav').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; abierto = planAbierto = listaAbierta = null; filtro = null; render(); scrollTo(0, 0); } };
 function pedirNombres() {
   const ini = S.fechas.find(f => f.id === 'inicio');
   form('¿Quiénes son?', [

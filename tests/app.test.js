@@ -427,3 +427,11 @@ test('la interfaz usa iconos en vez de emojis', () => {
   pantallas.push(montar({ crudo: '{roto' }).$('app').innerHTML, fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'));
   for (const h of pantallas) assert.doesNotMatch(h, /\p{Emoji_Presentation}|\u26A0/u);
 });
+
+test('una categoría llamada "Todas" se puede abrir', () => {
+  const a = montar({ datos: { ...datos(), planes: [{ id: 'p', t: 'Cena', cat: 'Todas' }] } });
+  a.pulsar({ f: 'Todas' });
+  assert.match(a.$('app').innerHTML, /data-plan="p"/);
+  a.pulsar({ cats: '1' });
+  assert.match(a.$('app').innerHTML, /class="cats"/);
+});
