@@ -21,27 +21,27 @@ test('normalizar conserva una fecha sin día en vez de romper la app', () => {
 });
 
 test('normalizar conserva los datos válidos', () => {
-  const r = L.normalizar({ ...base(), planes: [{ id: 'a1', cat: 'C', t: 'Cena', done: true, fecha: '2030-03-20', notas: 'n' }] });
-  assert.deepStrictEqual(r.planes[0], { id: 'a1', cat: 'C', t: 'Cena', done: true, fecha: '2030-03-20', notas: 'n' });
+  const r = L.normalizar({ ...base(), planes: [{ id: 'a1', cat: 'C', t: 'Cena', done: true, fecha: '2030-03-16', notas: 'n' }] });
+  assert.deepStrictEqual(r.planes[0], { id: 'a1', cat: 'C', t: 'Cena', done: true, fecha: '2030-03-16', notas: 'n' });
 });
 
 test('mesversario ajusta al último día del mes y marca aniversarios', () => {
   assert.strictEqual(L.mesversarioEn('2026-01-31', 2026, 1).fecha, '2026-02-28');
-  assert.strictEqual(L.mesversarioEn('2030-03-05', 2030, 3).t, 'Mesversario 1');
-  assert.strictEqual(L.mesversarioEn('2030-03-05', 2031, 2).t, 'Aniversario 1');
-  assert.strictEqual(L.mesversarioEn('2030-03-05', 2030, 2), null);
+  assert.strictEqual(L.mesversarioEn('2030-03-09', 2030, 3).t, 'Mesversario 1');
+  assert.strictEqual(L.mesversarioEn('2030-03-09', 2031, 2).t, 'Aniversario 1');
+  assert.strictEqual(L.mesversarioEn('2030-03-09', 2030, 2), null);
 });
 
 test('celdas arma el mes con la semana desde lunes', () => {
-  const c = L.celdas(2026, 11); // diciembre 2026 empieza en martes
-  assert.deepStrictEqual(c.slice(0, 2), [null, '2026-12-01']);
+  const c = L.celdas(2030, 2); // marzo 2030 empieza en viernes
+  assert.deepStrictEqual(c.slice(3, 5), [null, '2030-03-01']);
   assert.strictEqual(c.filter(Boolean).length, 31);
 });
 
 test('eventos junta fechas, planes y mesversarios del rango, en orden', () => {
-  const S = { fechas: [{ id: 'inicio', t: 'Primera salida', fecha: '2030-03-05' }], planes: [{ id: 'p', t: 'Cena', fecha: '2030-04-02' }, { id: 'q', t: 'Sin fecha', fecha: '' }] };
+  const S = { fechas: [{ id: 'inicio', t: 'Primera salida', fecha: '2030-03-09' }], planes: [{ id: 'p', t: 'Cena', fecha: '2030-04-02' }, { id: 'q', t: 'Sin fecha', fecha: '' }] };
   assert.deepStrictEqual(L.eventos(S, '2030-03-01', '2030-04-30').map(e => [e.fecha, e.tipo]),
-    [['2030-03-05', 'fecha'], ['2030-04-02', 'plan'], ['2030-04-05', 'mes']]);
+    [['2030-03-09', 'fecha'], ['2030-04-02', 'plan'], ['2030-04-09', 'mes']]);
 });
 
 test('dinero interpreta lo que se escribe en pesos', () => {

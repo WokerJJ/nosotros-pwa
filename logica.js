@@ -29,6 +29,13 @@ function aportantes({ nombre, pareja }) {
   return [yo, igual(yo, otro) ? ['Mi pareja', 'Yo'].find(x => !igual(x, yo)) : otro];
 }
 
+// La primera salida es la fecha 'inicio'; puede quedar vacía.
+function ponerInicio(S, fecha) {
+  const ini = S.fechas.find(f => f.id === 'inicio');
+  if (ini) ini.fecha = fecha;
+  else S.fechas.unshift({ id: 'inicio', t: 'Primera salida', fecha });
+}
+
 function resumen(p) {
   const suma = a => a.reduce((s, x) => s + x.valor, 0), total = suma(p.gastos), ahorrado = suma(p.aportes);
   return { total, ahorrado, falta: Math.max(0, total - ahorrado), pct: total ? Math.min(100, Math.floor(ahorrado / total * 100)) : 0 };
@@ -87,4 +94,4 @@ function eventos(S, desde, hasta) {
   return ev.filter(e => e.fecha && e.fecha >= desde && e.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
-if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, fechaValida, FECHA_MIN, FECHA_MAX, normalizar, dinero, pesos, resumen, aportantes, mesversarioEn, celdas, eventos };
+if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, fechaValida, FECHA_MIN, FECHA_MAX, normalizar, dinero, pesos, resumen, aportantes, ponerInicio, mesversarioEn, celdas, eventos };

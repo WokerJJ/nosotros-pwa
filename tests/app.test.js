@@ -97,3 +97,22 @@ test('el aporte ofrece a las dos personas y conserva un nombre anterior al edita
   a.pulsar({ x: 'a2', k: 'aportes' });
   assert.deepStrictEqual(opciones(), ['Ana', 'Caro', 'Antes']);
 });
+
+test('el primer uso pide los dos nombres y la primera salida es opcional', () => {
+  const a = montar();
+  assert.deepStrictEqual(a.estado().fechas.map(f => [f.id, f.fecha]), [['inicio', '']]);
+  assert.match(a.$('dlg').innerHTML, /name="nombre"[\s\S]*name="pareja"[\s\S]*name="inicio"/);
+  assert.strictEqual(a.enviar({ nombre: 'Ana', pareja: 'ana' }), true);
+  assert.strictEqual(a.enviar({ nombre: 'Ana', pareja: 'Beto' }), false);
+  assert.deepStrictEqual([a.estado().nombre, a.estado().pareja, a.$('dias').textContent, a.$('sub').textContent], ['Ana', 'Beto', '', '']);
+  for (const tab of ['fechas', 'presu', 'zona', 'planes']) a.ir(tab);
+});
+
+test('desde Mi zona se editan los nombres y la primera salida, aunque la copia no la traiga', () => {
+  const a = montar({ datos: datos() });
+  a.ir('zona'); a.pulsar({}, 'nom');
+  assert.strictEqual(a.enviar({ nombre: 'Ana', pareja: 'Caro', inicio: '2030-03-01' }), false);
+  assert.strictEqual(a.estado().pareja, 'Caro');
+  assert.deepStrictEqual(a.estado().fechas, [{ id: 'inicio', t: 'Primera salida', fecha: '2030-03-01' }]);
+  assert.strictEqual(a.$('dias').textContent, '9 días');
+});

@@ -15,7 +15,7 @@ function seed() {
   const planes = [];
   for (const [cat, [, items]] of Object.entries(CATS)) for (const t of items) planes.push({ id: uid(), cat, t, done: false, fecha: '', notas: '' });
   return { nombre: '', pareja: '', planes, fechas: [
-    { id: 'inicio', t: 'Primera salida', fecha: '2030-01-01' },
+    { id: 'inicio', t: 'Primera salida', fecha: '' }
   ], notas: [], presupuestos: [] };
 }
 function load() {
@@ -145,7 +145,7 @@ function mover(kind, id) {
 function vZona() {
   return `<div class="note">🔒 Todo esto vive solo en este celular. Marcar una nota como compartida todavía no la envía: se verá en el otro celular cuando haya sincronización. La copia exportada incluye también las privadas.</div>` +
     (S.notas.length ? S.notas.map(n => `<div class="it"><button class="t" data-e="${n.id}"><b>${esc(n.t)}</b><small><span class="vis${n.vis === 'Compartida' ? ' si' : ''}">${n.vis === 'Compartida' ? '💞 Compartida' : '🔒 Privada'}</span> ${esc(n.tag)}${n.txt ? ' · ' + esc(n.txt.slice(0, 80)) : ''}</small></button></div>`).join('') : '<div class="empty">Sin notas. Toca + para agregar.</div>') +
-    `<div class="row"><button class="btn" id="exp">Exportar copia</button><button class="btn" id="imp">Importar copia</button><button class="btn" id="nom">Mi nombre</button></div><input type="file" id="file" accept="application/json" hidden>`;
+    `<div class="row"><button class="btn" id="exp">Exportar copia</button><button class="btn" id="imp">Importar copia</button><button class="btn" id="nom">Nosotros dos</button></div><input type="file" id="file" accept="application/json" hidden>`;
 }
 
 // --- acciones ---
@@ -181,7 +181,7 @@ $('app').onclick = e => {
     a.download = 'nosotros-copia.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   else if (t.id === 'imp') $('file').click();
-  else if (t.id === 'nom') pedirNombre();
+  else if (t.id === 'nom') pedirNombres();
 };
 $('app').onchange = e => {
   if (e.target.id !== 'file' || !e.target.files[0]) return;
@@ -192,12 +192,22 @@ $('app').onchange = e => {
 };
 $('fab').onclick = () => tab === 'presu' && S.presupuestos.some(p => p.id === abierto) ? mover('gastos') : edit({ planes: 'planes', fechas: 'fechas', presu: 'presupuestos', zona: 'notas' }[tab], undefined, tab === 'fechas' ? { fecha: sel } : {});
 $('nav').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; abierto = null; render(); scrollTo(0, 0); } };
-function pedirNombre() { form('¿Cómo te llamas?', [{ k: 'nombre', label: 'Nombre' }], { nombre: S.nombre }, o => { S.nombre = o.nombre; }); }
+function pedirNombres() {
+  const ini = S.fechas.find(f => f.id === 'inicio');
+  form('¿Quiénes son?', [
+    { k: 'nombre', label: 'Tu nombre', req: 1 },
+    { k: 'pareja', label: 'El nombre de tu pareja', req: 1, check: (v, o) => v.toLowerCase() === o.nombre.toLowerCase() ? 'Los dos nombres deben ser distintos' : '' },
+    { k: 'inicio', label: 'Primera salida (opcional)', type: 'date' }
+  ], { nombre: S.nombre, pareja: S.pareja, inicio: ini ? ini.fecha : '' }, o => {
+    S.nombre = o.nombre; S.pareja = o.pareja;
+    ponerInicio(S, o.inicio);
+  });
+}
 
 // --- self-check de la lógica de fechas (solo avisa en consola) ---
 console.assert(cuando(0) === 'hoy' && cuando(1) === 'en 1 día' && cuando(-2) === 'hace 2 días', 'cuando()');
 console.assert(nextMonthly('2000-01-31') !== null, 'nextMonthly()');
 
 render();
-if (!S.nombre) pedirNombre();
+if (!S.nombre || !S.pareja) pedirNombres();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
