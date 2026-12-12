@@ -30,7 +30,8 @@ La app es el cielo nocturno de los dos: fondo **negro** (él), nebulosas **morad
 | `--rosa` | `#ff8fc7` | Acento: plan hecho, mesversario, foco, pestaña activa |
 | `--noche` | `#2a0a1c` | Texto sobre rosa |
 | `--sf` | `#17101f` | Tarjetas, nav, diálogos, campos |
-| `--bd` | `#3a2950` | Bordes |
+| `--bd` | `#3a2950` | Bordes decorativos (tarjetas, nav, chips) |
+| `--bd-campo` | `#7d6a99` | Borde de campos de formulario (3:1 o más) |
 | `--tx` | `#f8f0fb` | Texto principal |
 | `--mu` | `#bcaccd` | Texto secundario |
 | `--del` | `#ff7a8a` | Solo eliminar |
@@ -52,9 +53,14 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 - Ancho máx. 640 px, padding lateral 14 px.
 - Objetivo táctil mínimo: token `--toque: 44px`.
 - Sombra solo en el botón +; el resto se separa con borde.
+- Pantallas anchas: encabezado, nav y botón + se alinean con la columna de 640 px.
+- Respetar `safe-area-inset-*`; el final de la página queda libre del botón +.
+- Bajo 360 px el calendario se ensancha para conservar celdas de 44 px.
 
 ## 6. Componentes
 - **Encabezado:** transparente sobre el cielo, fijo, con dos órbitas (círculos de borde lila y rosa que se cruzan), saludo, contador grande de días desde la primera salida y próximo mesversario.
+- **Jerarquía de botones:** una sola acción rellena (`--morado`) por vista; secundaria tonal (morado al 35 % sobre `--bg`) o con borde; terciaria solo texto (volver, Editar, Mi nombre, Cancelar, Borrar). En un presupuesto, la principal es "+ Aporte"; "+ Gasto" es tonal.
+- **Movimiento:** hover aclara y la pulsación encoge a 0,97 (120–160 ms, `cubic-bezier(.2,0,0,1)`), solo sin preferencia de movimiento reducido.
 - **Barra de progreso:** 8 px, relleno degradado morado→rosa, "N de M planes hechos".
 - **Chips:** scroll horizontal, alto 44; activo = morado sólido y `aria-pressed`.
 - **Tarjeta (`.it`):** `--sf`, borde `--bd`; el texto es un `<button>` que abre la edición.
