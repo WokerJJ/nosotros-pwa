@@ -107,7 +107,7 @@ function render() {
   pintarFotos();
   enfocar(foco);
 }
-const filaPlan = p => `<div class="it${p.done ? ' done' : ''}"><input type="checkbox" class="corazon" aria-label="Hecho: ${esc(p.t)}" data-c="${p.id}"${p.done ? ' checked' : ''}><button class="t" data-plan="${p.id}"><b>${esc(p.t)}</b>${p.done && p.hecho ? `<small>Hecho el ${legible(p.hecho, hoyISO())}</small>` : p.fecha ? `<small>${legible(p.fecha, hoyISO())} · ${cuando(diff(p.fecha, hoyISO()))}</small>` : ''}${p.fotos.length || p.canciones.length ? `<small>${p.fotos.length ? ICO.foto + p.fotos.length : ''} ${p.canciones.length ? ICO.nota + p.canciones.length : ''}</small>` : ''}</button></div>`;
+const filaPlan = p => `<div class="it${p.done ? ' done' : ''}"><input type="checkbox" class="corazon" aria-label="Hecho: ${esc(p.t)}" data-c="${p.id}"${p.done ? ' checked' : ''}><button class="t" data-plan="${p.id}"><b>${esc(p.t)}</b>${p.done && p.hecho ? `<small>Hecho el ${legible(p.hecho, hoyISO())}</small>` : p.fecha ? `<small>${legible(p.fecha, hoyISO())} · ${cuando(diff(p.fecha, hoyISO()))}</small>` : ''}${p.fotos.length || p.canciones.length ? `<small>${p.fotos.length ? `${ICO.foto}${p.fotos.length}<span class="sr"> foto${p.fotos.length === 1 ? '' : 's'}</span>` : ''} ${p.canciones.length ? `${ICO.nota}${p.canciones.length}<span class="sr"> ${p.canciones.length === 1 ? 'canción' : 'canciones'}</span>` : ''}</small>` : ''}</button></div>`;
 const categorias = () => [...new Set([...Object.keys(CATS), ...S.planes.map(p => p.cat)])];
 const avance = ps => `<span class="bar"><i style="width:${ps.length ? ps.filter(p => p.done).length / ps.length * 100 : 0}%"></i></span>`;
 function vPlanes() {

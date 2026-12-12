@@ -413,3 +413,9 @@ test('con el reproductor abierto el botón + sigue visible, sobre su altura', ()
   medir();
   assert.deepStrictEqual(alto, ['--player', '235px']);
 });
+
+test('los contadores de fotos y canciones se leen con texto', () => {
+  const a = montar({ datos: { ...datos(), planes: [{ id: 'p', t: 'x', cat: 'c', fotos: ['f1', 'f2'], canciones: [{ id: 'k', t: 'y', pista: 'x2' }] }] } });
+  a.pulsar({ f: 'c' });
+  assert.match(a.$('app').innerHTML, /2<span class="sr"> fotos<\/span>[\s\S]*1<span class="sr"> canción<\/span>/);
+});
