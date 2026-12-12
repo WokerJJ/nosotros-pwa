@@ -30,10 +30,11 @@ La app es el cielo nocturno de los dos: fondo **negro** (él), nebulosas **morad
 | `--rosa` | `#ff8fc7` | Acento: plan hecho, mesversario, foco, pestaña activa |
 | `--noche` | `#2a0a1c` | Texto sobre rosa |
 | `--sf` | `#17101f` | Tarjetas, nav, diálogos, campos |
-| `--bd` | `#3a2950` | Bordes |
+| `--bd` | `#3a2950` | Bordes decorativos (tarjetas, nav, chips) |
+| `--bd-campo` | `#7d6a99` | Borde de campos de formulario (3:1 o más) |
 | `--tx` | `#f8f0fb` | Texto principal |
 | `--mu` | `#bcaccd` | Texto secundario |
-| `--del` | `#ff7a8a` | Solo eliminar |
+| `--del` | `#ff7a8a` | Eliminar y mensajes de error |
 | `--neb1`, `--neb2` | morado y rosa translúcidos | Nebulosas del fondo |
 | `--sombra` | `0 6px 18px #000a` | Botón flotante |
 
@@ -52,19 +53,27 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 - Ancho máx. 640 px, padding lateral 14 px.
 - Objetivo táctil mínimo: token `--toque: 44px`.
 - Sombra solo en el botón +; el resto se separa con borde.
+- Pantallas anchas: encabezado, nav y botón + se alinean con la columna de 640 px.
+- Respetar `safe-area-inset-*`; el final de la página queda libre del botón +.
+- Bajo 360 px el calendario se ensancha para conservar celdas de 44 px.
 
 ## 6. Componentes
 - **Encabezado:** transparente sobre el cielo, fijo, con dos órbitas (círculos de borde lila y rosa que se cruzan), saludo, contador grande de días desde la primera salida y próximo mesversario.
+- **Jerarquía de botones:** una sola acción rellena (`--morado`) por vista; secundaria tonal (morado al 35 % sobre `--bg`) o con borde; terciaria solo texto (volver, Editar, Nosotros dos, Cancelar, Borrar). En un presupuesto, la principal es el botón +, que agrega un aporte (no hay un "+ Aporte" aparte que compita); "+ Gasto" es tonal.
+- **Movimiento:** hover aclara y la pulsación encoge a 0,97 (120–160 ms, `cubic-bezier(.2,0,0,1)`), solo sin preferencia de movimiento reducido.
 - **Barra de progreso:** 8 px, relleno degradado morado→rosa, "N de M planes hechos".
 - **Chips:** scroll horizontal, alto 44; activo = morado sólido y `aria-pressed`.
 - **Tarjeta (`.it`):** `--sf`, borde `--bd`; el texto es un `<button>` que abre la edición.
 - **Corazón-casilla:** checkbox de 44×44 que muestra ♡ lila; marcado, ♥ rosa. Hecho = tachado + ♥ (no depende solo del color).
 - **Calendario:** cabecera `‹ mes año ›`; semana desde lunes; celdas de 44 px de alto como mínimo. Hoy = borde rosa; seleccionado = relleno morado. Marcas bajo el número: ♥ mesversario (rosa), ● fecha (lila), ◆ plan (texto). La forma distingue el tipo y hay leyenda. Debajo: lista del día y "Lo que viene" (60 días).
-- **Frasco (presupuesto):** frasco de 56×72 con tapa, se llena de abajo arriba (degradado rosa→morado) según ahorrado/total, con el porcentaje. Tarjeta: nombre, tipo, "ahorrado de total" y cuánto falta.
-- **Detalle de presupuesto:** frasco, lista de gastos previstos, lista de aportes (quién y cuánto) y botones "+ Gasto" y "+ Aporte".
-- **Botón +:** 56 px, abajo a la derecha; su acción depende de la pestaña.
+- **Frasco (presupuesto):** frasco de 56×72 con tapa, se llena de abajo arriba (degradado rosa→morado) según ahorrado/total, con el porcentaje. Tarjeta: nombre, tipo, "ahorrado de total" y cuánto falta. Con aportes y sin gastos muestra lo ahorrado.
+- **Detalle de presupuesto:** frasco, lista de gastos previstos, lista de aportes (quién y cuánto) y botón "+ Gasto"; los aportes se agregan con el botón +.
+- **Primer uso:** diálogo "¿Quiénes son?" con tu nombre, el de tu pareja y la primera salida (opcional). Se edita en Mi zona con "Nosotros dos". Sin primera salida, el encabezado no muestra contador ni mesversario.
+- **Datos ilegibles:** aviso (`.note`) arriba con "Descargar copia dañada"; el botón sigue disponible en Mi zona.
+- **Importar copia:** la confirmación muestra los conteos actuales y los del archivo; antes de reemplazar se guarda un respaldo, descargable en Mi zona ("Descargar respaldo previo").
+- **Botón +:** 56 px, abajo a la derecha; su acción depende de la pestaña; dentro de un presupuesto agrega un aporte.
 - **Navegación:** 📝 Planes · 📅 Calendario · 🫙 Presupuestos · 🔒 Mi zona. Activa = rosa y 600.
-- **Diálogos:** `<dialog>` nativo; Guardar / Cancelar / Borrar.
+- **Diálogos:** `<dialog>` nativo; Guardar / Cancelar / Borrar. Un dato no válido deja el diálogo abierto con el motivo en `--del` encima de los botones.
 - **Etiqueta de visibilidad:** "🔒 Privada" (borde `--bd`) o "💞 Compartida" (borde rosa).
 - **Nota informativa (`.note`)** y **estado vacío** amable, nunca pantalla en blanco.
 
@@ -72,10 +81,10 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 Emojis nativos. Icono de la app: corazón blanco sobre morado, maskable.
 
 ## 8. Voz y textos
-Cercana, breve, sin culpa. Confirmar solo acciones destructivas. Fechas legibles: "16 dic · en 4 días". Dinero en pesos colombianos sin decimales ("$ 1.500.000").
+Cercana, breve, sin culpa. Confirmar solo acciones destructivas. Fechas legibles: "5 mar · en 4 días". Dinero en pesos colombianos sin decimales ("$ 1.500.000").
 
 ## 9. Accesibilidad
-Objetivos ≥ 44 px, `lang="es"`, etiquetas en los inputs, foco visible (contorno rosa), no depender solo del color, `prefers-reduced-motion` desactiva transiciones.
+Objetivos ≥ 44 px, `lang="es"`, etiquetas en los inputs, foco visible (contorno rosa), no depender solo del color, las marcas ♥ ● ◆ llevan su nombre en texto solo para lector de pantalla (`.sr`), `prefers-reduced-motion` desactiva transiciones.
 
 ## 10. Decisiones registradas
 | # | Decisión | Motivo |

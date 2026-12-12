@@ -6,9 +6,56 @@ const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const esFecha = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(parse(s)) === s;
 
+const FECHA_MIN = '2000-01-01', FECHA_MAX = '2100-12-31';
+const fechaValida = s => esFecha(s) && s >= FECHA_MIN && s <= FECHA_MAX; // para lo que se escribe en un campo
+
 const texto = v => typeof v === 'string' ? v : '';
 const idSeguro = v => typeof v === 'string' && /^[\w-]+$/.test(v) ? v : uid();
 const fecha = v => esFecha(v) ? v : '';
+
+const monto = v => Number.isFinite(v) && v > 0 ? Math.round(v) : 0;
+// COP sin decimales: "$ 50.000" o "50.000,00". Lo demás (decimales, signos, texto, 0) devuelve 0.
+const dinero = s => {
+  const m = /^\s*\$?\s*(\d+|\d{1,3}(?:\.\d{3})+)(?:,00)?\s*$/.exec(s);
+  const n = m ? Number(m[1].replace(/\./g, '')) : 0;
+  return Number.isSafeInteger(n) ? n : 0;
+};
+const pesos = n => '$ ' + n.toLocaleString('es-CO');
+
+// Las dos personas que pueden aportar: siempre dos nombres distintos, sin importar mayúsculas.
+function aportantes({ nombre, pareja }) {
+  const igual = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const yo = (nombre || '').trim() || 'Yo', otro = (pareja || '').trim() || 'Mi pareja';
+  return [yo, igual(yo, otro) ? ['Mi pareja', 'Yo'].find(x => !igual(x, yo)) : otro];
+}
+
+// La primera salida es la fecha 'inicio'; puede quedar vacía.
+function ponerInicio(S, fecha) {
+  const ini = S.fechas.find(f => f.id === 'inicio');
+  if (ini) ini.fecha = fecha;
+  else S.fechas.unshift({ id: 'inicio', t: 'Primera salida', fecha });
+}
+
+const conteos = S => `planes ${S.planes.length} · fechas ${S.fechas.length} · notas ${S.notas.length} · presupuestos ${S.presupuestos.length}`;
+
+// "hoy" y las fechas van en ISO (AAAA-MM-DD).
+const diff = (s, hoy) => Math.round((parse(s) - parse(hoy)) / 864e5);
+const cuando = n => n === 0 ? 'hoy' : n > 0 ? `en ${n} día${n === 1 ? '' : 's'}` : `hace ${-n} día${n === -1 ? '' : 's'}`;
+// Días hasta el próximo mesversario (0 si es hoy). Con un inicio futuro cuenta desde el inicio.
+function proximoMesversario(inicio, hoy) {
+  const desde = parse(inicio > hoy ? inicio : hoy);
+  for (let i = 0; i < 3; i++) {
+    const c = new Date(desde.getFullYear(), desde.getMonth() + i, 1), x = mesversarioEn(inicio, c.getFullYear(), c.getMonth());
+    if (x && x.fecha >= hoy) return diff(x.fecha, hoy);
+  }
+  return null;
+}
+const resumenTxt = r => r.total ? `${pesos(r.ahorrado)} de ${pesos(r.total)} · ${r.falta ? 'faltan ' + pesos(r.falta) : '¡completo! 💞'}` : r.ahorrado ? `${pesos(r.ahorrado)} ahorrados · agrega los gastos para saber la meta` : 'Agrega los gastos para saber la meta';
+
+function resumen(p) {
+  const suma = a => a.reduce((s, x) => s + x.valor, 0), total = suma(p.gastos), ahorrado = suma(p.aportes);
+  return { total, ahorrado, falta: Math.max(0, total - ahorrado), pct: total ? Math.min(100, Math.floor(ahorrado / total * 100)) : 0 };
+}
 
 function lista(d, k, limpiar) {
   if (!Array.isArray(d[k]) || !d[k].every(x => x && typeof x === 'object')) throw new Error(`Copia inválida: ${k}`);
@@ -20,9 +67,15 @@ function normalizar(d) {
   if (!d || typeof d !== 'object') throw new Error('Copia inválida');
   return {
     nombre: texto(d.nombre),
+    pareja: texto(d.pareja),
     planes: lista(d, 'planes', p => ({ id: idSeguro(p.id), cat: texto(p.cat), t: texto(p.t), done: p.done === true, fecha: fecha(p.fecha), notas: texto(p.notas) })),
     fechas: lista(d, 'fechas', f => ({ id: idSeguro(f.id), t: texto(f.t), fecha: fecha(f.fecha) })),
-    notas: lista(d, 'notas', n => ({ id: idSeguro(n.id), t: texto(n.t), tag: texto(n.tag), txt: texto(n.txt) }))
+    notas: lista(d, 'notas', n => ({ id: idSeguro(n.id), t: texto(n.t), tag: texto(n.tag), txt: texto(n.txt), vis: n.vis === 'Compartida' ? 'Compartida' : 'Privada' })),
+    presupuestos: d.presupuestos === undefined ? [] : lista(d, 'presupuestos', p => ({
+      id: idSeguro(p.id), t: texto(p.t), tipo: texto(p.tipo),
+      gastos: lista(p, 'gastos', g => ({ id: idSeguro(g.id), t: texto(g.t), valor: monto(g.valor) })),
+      aportes: p.aportes === undefined ? [] : lista(p, 'aportes', a => ({ id: idSeguro(a.id), quien: texto(a.quien), valor: monto(a.valor) }))
+    }))
   };
 }
 
@@ -57,4 +110,4 @@ function eventos(S, desde, hasta) {
   return ev.filter(e => e.fecha && e.fecha >= desde && e.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
-if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, normalizar, mesversarioEn, celdas, eventos };
+if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, fechaValida, FECHA_MIN, FECHA_MAX, normalizar, dinero, pesos, resumen, aportantes, ponerInicio, conteos, diff, cuando, proximoMesversario, resumenTxt, mesversarioEn, celdas, eventos };

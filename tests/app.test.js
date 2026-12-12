@@ -1,0 +1,218 @@
+// Pruebas de app.js sin navegador ni dependencias: un DOM mínimo dentro de `vm`.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const codigo = ['logica.js', 'app.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
+
+function elemento() {
+  let html = '', hijos = {};
+  return {
+    dataset: {}, attrs: {}, textContent: '', scrollLeft: 0, open: false, enfocado: 0,
+    classList: { toggle() {} },
+    get innerHTML() { return html; }, set innerHTML(v) { html = v; hijos = {}; },
+    querySelector(s) { return hijos[s] ||= elemento(); },
+    setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; },
+    showModal() { this.open = true; }, close() { this.open = false; this.onclose?.(); }, click() {}, focus() { this.enfocado++; }
+  };
+}
+
+function montar({ datos, crudo, hoy = '2030-03-10', almacen = {} } = {}) {
+  if (datos) almacen['nosotros.v1'] = JSON.stringify(datos);
+  if (crudo) almacen['nosotros.v1'] = crudo;
+  const ids = {}, nav = ['planes', 'fechas', 'presu', 'zona'].map(t => Object.assign(elemento(), { dataset: { t } }));
+  const app = { controles: {}, almacen, hoy, lleno: false, respuesta: true, mensajes: [], descargas: [], oyentes: {} };
+  const Reloj = class extends Date { constructor(...a) { super(...(a.length ? a : [app.hoy + 'T12:00:00'])); } };
+  const $ = id => ids[id] ||= elemento();
+  const ctx = vm.createContext({
+    console, Date: Reloj, scrollTo() {}, setTimeout() {}, navigator: {},
+    confirm: m => { app.mensajes.push(m); return app.respuesta; }, alert: m => app.mensajes.push(m),
+    Blob: class { constructor(p) { this.texto = p.join(''); } },
+    URL: { createObjectURL: b => { app.descargas.push(b.texto); return 'blob:x'; }, revokeObjectURL() {} },
+    addEventListener: (t, f) => { app.oyentes[t] = f; },
+    document: { getElementById: $, querySelector: s => (app.controles[s] ||= elemento()), querySelectorAll: () => nav, createElement: elemento, activeElement: null, addEventListener: (t, f) => { app.oyentes[t] = f; } },
+    localStorage: {
+      getItem: k => k in almacen ? almacen[k] : null,
+      setItem: (k, v) => { if (app.lleno) throw new Error('QuotaExceededError'); almacen[k] = String(v); },
+      key: i => Object.keys(almacen)[i] ?? null,
+      get length() { return Object.keys(almacen).length; }
+    }
+  });
+  codigo.forEach(c => vm.runInContext(c, ctx));
+  return Object.assign(app, {
+    $, nav, ctx,
+    ver: expr => vm.runInContext(expr, ctx),
+    estado: () => JSON.parse(vm.runInContext('JSON.stringify(S)', ctx)),
+    pulsar(dataset = {}, id = '') {
+      const t = { dataset, id, closest: s => { const m = s.match(/^\[data-(\w+)\]$/); return m && m[1] in dataset ? t : null; } };
+      $('app').onclick({ target: t });
+    },
+    ir: tab => $('nav').onclick({ target: { closest: () => nav.find(b => b.dataset.t === tab) } }),
+    // Envía el diálogo abierto; devuelve true si se quedó abierto.
+    enviar(valores) {
+      const fm = $('dlg').querySelector('form');
+      let retenido = false;
+      fm.elements = new Proxy({}, { get: (_, k) => ({ value: valores[k] ?? '' }) });
+      fm.onsubmit({ submitter: { value: 'ok' }, preventDefault() { retenido = true; } });
+      if (!retenido) $('dlg').close();
+      return retenido;
+    }
+  });
+}
+
+const datos = () => ({ nombre: 'Ana', pareja: 'Beto', planes: [], fechas: [], notas: [], presupuestos: [{ id: 'v', t: 'Viaje', tipo: 'Viaje', gastos: [], aportes: [] }] });
+const enDetalle = d => { const a = montar({ datos: d || datos() }); a.ir('presu'); a.pulsar({ p: 'v' }); return a; };
+
+test('un valor con decimales o signo deja el diálogo abierto con mensaje', () => {
+  const a = enDetalle();
+  for (const valor of ['12,5', '-500', '0', 'mil']) {
+    a.pulsar({ n: 'gastos' });
+    assert.strictEqual(a.enviar({ t: 'Bus', valor }), true, valor);
+    assert.match(a.$('dlg').querySelector('form').querySelector('.error').textContent, /pesos/);
+  }
+  assert.deepStrictEqual(a.estado().presupuestos[0].gastos, []);
+  assert.strictEqual(a.enviar({ t: 'Bus', valor: '50.000,00' }), false);
+  assert.strictEqual(a.estado().presupuestos[0].gastos[0].valor, 50000);
+});
+
+test('una fecha imposible o fuera de rango no se guarda', () => {
+  const a = montar({ datos: datos() });
+  a.ir('fechas'); a.pulsar({}, 'x'); a.ver('edit("fechas")');
+  assert.match(a.$('dlg').innerHTML, /type="date"[^>]*min="2000-01-01" max="2100-12-31"|min="2000-01-01" max="2100-12-31"[^>]*name="fecha"/);
+  for (const fecha of ['2030-02-30', '0202-03-01', '20301-01-01']) assert.strictEqual(a.enviar({ t: 'Cena', fecha }), true, fecha);
+  assert.deepStrictEqual(a.estado().fechas, []);
+  assert.strictEqual(a.enviar({ t: 'Cena', fecha: '2030-03-20' }), false);
+});
+
+test('el aporte ofrece a las dos personas y conserva un nombre anterior al editar', () => {
+  const d = { ...datos(), pareja: 'Caro' };
+  d.presupuestos[0].aportes = [{ id: 'a1', quien: 'ana', valor: 5 }, { id: 'a2', quien: 'Antes', valor: 5 }];
+  const a = enDetalle(d);
+  const opciones = () => [...a.$('dlg').innerHTML.matchAll(/<option[^>]*>([^<]*)</g)].map(m => m[1]);
+  a.pulsar({ x: 'a1', k: 'aportes' });
+  assert.deepStrictEqual(opciones(), ['Ana', 'Caro']);
+  assert.match(a.$('dlg').innerHTML, /<option selected>Ana</);
+  a.pulsar({ x: 'a2', k: 'aportes' });
+  assert.deepStrictEqual(opciones(), ['Ana', 'Caro', 'Antes']);
+});
+
+test('el primer uso pide los dos nombres y la primera salida es opcional', () => {
+  const a = montar();
+  assert.deepStrictEqual(a.estado().fechas.map(f => [f.id, f.fecha]), [['inicio', '']]);
+  assert.match(a.$('dlg').innerHTML, /name="nombre"[\s\S]*name="pareja"[\s\S]*name="inicio"/);
+  assert.strictEqual(a.enviar({ nombre: 'Ana', pareja: 'ana' }), true);
+  assert.strictEqual(a.enviar({ nombre: 'Ana', pareja: 'Beto' }), false);
+  assert.deepStrictEqual([a.estado().nombre, a.estado().pareja, a.$('dias').textContent, a.$('sub').textContent], ['Ana', 'Beto', '', '']);
+  for (const tab of ['fechas', 'presu', 'zona', 'planes']) a.ir(tab);
+});
+
+test('desde Mi zona se editan los nombres y la primera salida, aunque la copia no la traiga', () => {
+  const a = montar({ datos: datos() });
+  a.ir('zona'); a.pulsar({}, 'nom');
+  assert.strictEqual(a.enviar({ nombre: 'Ana', pareja: 'Caro', inicio: '2030-03-01' }), false);
+  assert.strictEqual(a.estado().pareja, 'Caro');
+  assert.deepStrictEqual(a.estado().fechas, [{ id: 'inicio', t: 'Primera salida', fecha: '2030-03-01' }]);
+  assert.strictEqual(a.$('dias').textContent, '9 días');
+});
+
+test('con datos dañados avisa, deja descargar la copia y no pisa las anteriores', () => {
+  const a = montar({ crudo: '{roto', almacen: { 'nosotros.v1.roto': 'vieja' } });
+  assert.match(a.$('app').innerHTML, /No pudimos leer/);
+  assert.strictEqual(a.$('dlg').open, false);
+  a.pulsar({}, 'roto');
+  assert.deepStrictEqual(a.descargas, ['{roto']);
+  const copias = () => Object.keys(a.almacen).filter(k => k.startsWith('nosotros.v1.roto.'));
+  assert.match(copias().join(), /^nosotros\.v1\.roto\.\d+$/);
+  assert.strictEqual(a.almacen['nosotros.v1.roto'], 'vieja');
+  montar({ almacen: a.almacen });
+  assert.strictEqual(copias().length, 1, 'recargar no repite la copia');
+  montar({ crudo: '{otro', almacen: a.almacen });
+  assert.strictEqual(copias().length, 2);
+});
+
+const importar = async (a, copia) => {
+  a.ir('zona');
+  a.$('app').onchange({ target: { id: 'file', files: [{ text: async () => JSON.stringify(copia) }] } });
+  await new Promise(r => setImmediate(r));
+};
+
+test('importar muestra los conteos, respalda antes y solo cambia si se pudo guardar', async () => {
+  const a = montar({ datos: datos() });
+  const copia = { nombre: 'Otra', planes: [{ id: 'p', t: 'x' }], fechas: [], notas: [] };
+  a.lleno = true;
+  await importar(a, copia);
+  assert.strictEqual(a.estado().nombre, 'Ana');
+  assert.match(a.mensajes[0], /Ahora: planes 0 .*presupuestos 1[\s\S]*Archivo: planes 1 .*presupuestos 0/);
+  assert.match(a.mensajes[1], /No se cambió nada/);
+  a.lleno = false;
+  await importar(a, copia);
+  assert.strictEqual(a.estado().nombre, 'Otra');
+  a.ir('zona'); a.pulsar({}, 'resp');
+  assert.strictEqual(JSON.parse(a.descargas[0]).nombre, 'Ana');
+});
+
+test('un cambio desde otra pestaña recarga, cierra el diálogo y redibuja', () => {
+  const a = enDetalle();
+  a.pulsar({ n: 'gastos' });
+  a.almacen['nosotros.v1'] = JSON.stringify({ ...datos(), nombre: 'Nuevo' });
+  a.oyentes.storage?.({ key: 'nosotros.v1' });
+  assert.strictEqual(a.$('dlg').open, false);
+  assert.strictEqual(a.estado().nombre, 'Nuevo');
+  assert.match(a.$('h1').textContent, /Nuevo/);
+});
+
+test('al volver a la app en otro día se redibuja', () => {
+  const a = montar({ datos: { ...datos(), fechas: [{ id: 'inicio', t: 'Primera salida', fecha: '2030-03-01' }] } });
+  assert.strictEqual(a.$('dias').textContent, '9 días');
+  a.hoy = '2030-03-11';
+  a.oyentes.visibilitychange?.();
+  assert.strictEqual(a.$('dias').textContent, '10 días');
+  assert.strictEqual(a.ver('sel'), '2030-03-11');
+});
+
+test('en el detalle de un presupuesto el botón + agrega un aporte y no hay otro igual', () => {
+  const a = enDetalle();
+  assert.doesNotMatch(a.$('app').innerHTML, /data-n="aportes"/);
+  assert.strictEqual(a.$('fab').attrs['aria-label'], 'Agregar aporte');
+  a.$('fab').onclick();
+  assert.match(a.$('dlg').innerHTML, /<h3[^>]*>Aporte</);
+  a.ir('planes');
+  assert.strictEqual(a.$('fab').attrs['aria-label'], 'Agregar');
+});
+
+test('redibujar conserva el scroll de los chips y devuelve el foco', () => {
+  const a = montar({ datos: datos() });
+  a.$('app').querySelector('.chips').scrollLeft = 120;
+  a.ctx.document.activeElement = { id: '', dataset: { f: 'Sueños por cumplir' } };
+  a.pulsar({ f: 'Sueños por cumplir' });
+  assert.strictEqual(a.$('app').querySelector('.chips').scrollLeft, 120);
+  assert.strictEqual(a.controles['[data-f="Sueños por cumplir"]']?.enfocado, 1);
+  a.ctx.document.activeElement = { id: 'fab', dataset: {} };
+  a.ver('edit("notas")');
+  a.ctx.document.activeElement = null;
+  a.enviar({ t: 'Nota' });
+  assert.strictEqual(a.controles['#fab']?.enfocado, 1);
+});
+
+test('las marcas del calendario tienen texto para lector de pantalla', () => {
+  const a = montar({ datos: { ...datos(), fechas: [{ id: 'f', t: 'Cena', fecha: '2030-03-10' }] } });
+  a.ir('fechas');
+  const h = a.$('app').innerHTML;
+  assert.match(h, /aria-hidden="true">●<\/span><span class="sr">Fecha<\/span>/);
+  assert.match(h, /aria-label="10 de marzo, Fecha: Cena"/);
+});
+
+test('el diálogo se nombra con su título', () => {
+  const a = montar({ datos: datos() });
+  a.ver('edit("notas")');
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), /<dialog id="dlg" aria-labelledby="dlg-titulo">/);
+  assert.match(a.$('dlg').innerHTML, /<h3 id="dlg-titulo">Nota</);
+});
+
+test('la pestaña activa se anuncia con aria-current', () => {
+  const a = montar({ datos: datos() });
+  a.ir('presu');
+  assert.deepStrictEqual(a.nav.map(b => b.attrs['aria-current']), [undefined, undefined, 'page', undefined]);
+});

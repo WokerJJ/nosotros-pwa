@@ -21,25 +21,88 @@ test('normalizar conserva una fecha sin día en vez de romper la app', () => {
 });
 
 test('normalizar conserva los datos válidos', () => {
-  const r = L.normalizar({ ...base(), planes: [{ id: 'a1', cat: 'C', t: 'Cena', done: true, fecha: '2030-03-20', notas: 'n' }] });
-  assert.deepStrictEqual(r.planes[0], { id: 'a1', cat: 'C', t: 'Cena', done: true, fecha: '2030-03-20', notas: 'n' });
+  const r = L.normalizar({ ...base(), planes: [{ id: 'a1', cat: 'C', t: 'Cena', done: true, fecha: '2030-03-16', notas: 'n' }] });
+  assert.deepStrictEqual(r.planes[0], { id: 'a1', cat: 'C', t: 'Cena', done: true, fecha: '2030-03-16', notas: 'n' });
 });
 
 test('mesversario ajusta al último día del mes y marca aniversarios', () => {
   assert.strictEqual(L.mesversarioEn('2026-01-31', 2026, 1).fecha, '2026-02-28');
-  assert.strictEqual(L.mesversarioEn('2030-03-05', 2030, 3).t, 'Mesversario 1');
-  assert.strictEqual(L.mesversarioEn('2030-03-05', 2031, 2).t, 'Aniversario 1');
-  assert.strictEqual(L.mesversarioEn('2030-03-05', 2030, 2), null);
+  assert.strictEqual(L.mesversarioEn('2030-03-09', 2030, 3).t, 'Mesversario 1');
+  assert.strictEqual(L.mesversarioEn('2030-03-09', 2031, 2).t, 'Aniversario 1');
+  assert.strictEqual(L.mesversarioEn('2030-03-09', 2030, 2), null);
 });
 
 test('celdas arma el mes con la semana desde lunes', () => {
-  const c = L.celdas(2026, 11); // diciembre 2026 empieza en martes
-  assert.deepStrictEqual(c.slice(0, 2), [null, '2026-12-01']);
+  const c = L.celdas(2030, 2); // marzo 2030 empieza en viernes
+  assert.deepStrictEqual(c.slice(3, 5), [null, '2030-03-01']);
   assert.strictEqual(c.filter(Boolean).length, 31);
 });
 
 test('eventos junta fechas, planes y mesversarios del rango, en orden', () => {
-  const S = { fechas: [{ id: 'inicio', t: 'Primera salida', fecha: '2030-03-05' }], planes: [{ id: 'p', t: 'Cena', fecha: '2030-04-02' }, { id: 'q', t: 'Sin fecha', fecha: '' }] };
+  const S = { fechas: [{ id: 'inicio', t: 'Primera salida', fecha: '2030-03-09' }], planes: [{ id: 'p', t: 'Cena', fecha: '2030-04-02' }, { id: 'q', t: 'Sin fecha', fecha: '' }] };
   assert.deepStrictEqual(L.eventos(S, '2030-03-01', '2030-04-30').map(e => [e.fecha, e.tipo]),
-    [['2030-03-05', 'fecha'], ['2030-04-02', 'plan'], ['2030-04-05', 'mes']]);
+    [['2030-03-09', 'fecha'], ['2030-04-02', 'plan'], ['2030-04-09', 'mes']]);
+});
+
+test('dinero interpreta lo que se escribe en pesos', () => {
+  assert.strictEqual(L.dinero('$ 1.500.000'), 1500000);
+  assert.strictEqual(L.dinero('abc'), 0);
+});
+
+test('resumen calcula total, ahorrado, faltante y porcentaje', () => {
+  const r = L.resumen({ gastos: [{ valor: 300000 }, { valor: 100000 }], aportes: [{ valor: 100000 }] });
+  assert.deepStrictEqual(r, { total: 400000, ahorrado: 100000, falta: 300000, pct: 25 });
+  assert.strictEqual(L.resumen({ gastos: [], aportes: [{ valor: 5 }] }).pct, 0);
+  assert.strictEqual(L.resumen({ gastos: [{ valor: 10 }], aportes: [{ valor: 50 }] }).pct, 100);
+});
+
+test('normalizar acepta copias antiguas y deja las notas como privadas', () => {
+  const r = L.normalizar({ ...base(), notas: [{ id: 'n', t: 'x' }] });
+  assert.deepStrictEqual(r.presupuestos, []);
+  assert.strictEqual(r.notas[0].vis, 'Privada');
+});
+
+test('normalizar limpia presupuestos', () => {
+  const r = L.normalizar({ ...base(), presupuestos: [{ id: 'a b', t: 'Playa', gastos: [{ t: 'Bus', valor: -5 }], aportes: [{ quien: 'W', valor: '20' }] }] });
+  assert.match(r.presupuestos[0].id, /^[\w-]+$/);
+  assert.strictEqual(r.presupuestos[0].gastos[0].valor, 0);
+  assert.strictEqual(r.presupuestos[0].aportes[0].valor, 0);
+});
+
+test('dinero solo acepta pesos enteros, con $ y puntos de miles opcionales', () => {
+  for (const [s, n] of [['50000', 50000], ['$50.000', 50000], ['50.000,00', 50000], [' $ 1.500.000 ', 1500000]]) assert.strictEqual(L.dinero(s), n, s);
+  for (const s of ['12,5', '50.000,50', '1.5', '50,000', '-500', '+5', '12abc', '1.50.000', '', '0']) assert.strictEqual(L.dinero(s), 0, s);
+});
+
+test('normalizar guarda la pareja y las copias antiguas quedan sin ella', () => {
+  assert.strictEqual(L.normalizar({ ...base(), pareja: 'Beto' }).pareja, 'Beto');
+  assert.strictEqual(L.normalizar(base()).pareja, '');
+});
+
+test('aportantes son siempre dos y distintos', () => {
+  const casos = [[{}, ['Yo', 'Mi pareja']], [{ nombre: 'Ana', pareja: 'Beto' }, ['Ana', 'Beto']], [{ nombre: 'Ana', pareja: ' ANA ' }, ['Ana', 'Mi pareja']], [{ pareja: 'yo' }, ['Yo', 'Mi pareja']], [{ nombre: 'mi pareja' }, ['mi pareja', 'Yo']]];
+  for (const [S, esperado] of casos) assert.deepStrictEqual(L.aportantes(S), esperado, JSON.stringify(S));
+});
+
+test('diff y cuando cuentan días respecto a hoy', () => {
+  assert.strictEqual(L.diff('2030-03-01', '2030-02-28'), 1);
+  assert.strictEqual(L.diff('2030-03-10', '2030-03-10'), 0);
+  assert.deepStrictEqual([0, 1, 2, -1, -2].map(L.cuando), ['hoy', 'en 1 día', 'en 2 días', 'hace 1 día', 'hace 2 días']);
+});
+
+test('proximoMesversario: fin de mes, mismo día e inicio futuro', () => {
+  assert.strictEqual(L.proximoMesversario('2030-01-31', '2030-02-01'), 27);
+  assert.strictEqual(L.proximoMesversario('2030-01-09', '2030-03-09'), 0);
+  assert.strictEqual(L.proximoMesversario('2030-03-09', '2030-03-09'), 31);
+  assert.strictEqual(L.proximoMesversario('2032-03-09', '2030-03-09'), L.diff('2032-04-09', '2030-03-09'));
+});
+
+test('resumenTxt describe lo ahorrado y lo que falta', () => {
+  assert.strictEqual(L.resumenTxt({ total: 0, ahorrado: 0, falta: 0 }), 'Agrega los gastos para saber la meta');
+  assert.strictEqual(L.resumenTxt({ total: 3000, ahorrado: 1000, falta: 2000 }), '$ 1.000 de $ 3.000 · faltan $ 2.000');
+  assert.strictEqual(L.resumenTxt({ total: 3000, ahorrado: 3000, falta: 0 }), '$ 3.000 de $ 3.000 · ¡completo! 💞');
+});
+
+test('resumenTxt muestra lo ahorrado aunque no haya gastos', () => {
+  assert.strictEqual(L.resumenTxt({ total: 0, ahorrado: 5000, falta: 0 }), '$ 5.000 ahorrados · agrega los gastos para saber la meta');
 });
