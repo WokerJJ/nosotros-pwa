@@ -291,7 +291,7 @@ async function ponerAlDia() {
       if (primera) apartar(RESPALDO, JSON.stringify(S)); // si no cabe, no se une nada
       S = normalizar(nuevo); save(); sobran.forEach(id => borrarArchivo(id).catch(() => {})); render();
     });
-    avisar(!r ? '' : r.grandes ? `Sincronizado, salvo ${r.grandes} elemento(s) con demasiado texto.` : `Sincronizado a las ${new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}.`);
+    avisar(!r ? '' : r.omitidas ? `Sincronizado, salvo ${r.omitidas} elemento(s) con demasiado texto o que el servidor no aceptó.` : `Sincronizado a las ${new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}.`);
   } catch (e) {
     avisar(e.sinPareja ? 'Esta cuenta todavía no está unida a una pareja.' : !sesion() ? 'La sesión venció: vuelve a conectarte.' : 'No se pudo sincronizar. Revisa el internet e inténtalo de nuevo.');
   } finally { enCurso = false; }

@@ -40,7 +40,7 @@ function montar({ datos, crudo, hoy = '2030-03-10', almacen = {}, navigator = {}
   const Reloj = class extends Date { constructor(...a) { super(...(a.length ? a : [app.hoy + 'T12:00:00'])); } };
   const $ = id => ids[id] ||= elemento();
   const ctx = vm.createContext({
-    console, Date: Reloj, scrollTo() {}, setTimeout() {}, navigator, indexedDB: baseFalsa(app),
+    console, Date: Reloj, TextEncoder, scrollTo() {}, setTimeout() {}, navigator, indexedDB: baseFalsa(app),
     FileReader: class { readAsDataURL(b) { this.result = b.data; setImmediate(() => this.onload()); } },
     fetch: async d => ({ blob: async () => ({ data: d }) }),
     ...globales,
@@ -642,4 +642,26 @@ test('si la primera subida falla, el reintento no repite el respaldo', async () 
   const a = await conectado(srv);
   await sincronizarYa(a);
   assert.strictEqual(respaldos(a).length, 1);
+});
+
+test('el tamaño se mide en bytes, no en letras', async () => {
+  const srv = servidorFalso();
+  const a = await conectado(srv, { ...conPlan(), planes: [{ id: 'p', t: 'Cena', cat: 'x', notas: 'ñ'.repeat(7000) }] });
+  assert.ok(!srv.filas.has('p'));
+  await sincronizarYa(a);
+  assert.match(a.$('app').innerHTML, /salvo 1/);
+});
+
+test('una fila que el servidor rechaza no frena las demás, ni sube sus hijos', async () => {
+  const srv = servidorFalso();
+  srv.falla = (url, cuerpo) => url.includes('on_conflict') && cuerpo.some(f => f.id === 'malo') && 400;
+  const planes = ['p1', 'p2', 'p3'].map(id => ({ id, t: id, cat: 'x' }));
+  const presupuestos = [{ id: 'malo', t: 'V', tipo: 'Viaje', gastos: [{ id: 'g', t: 'Bus', valor: 5 }], aportes: [] }];
+  const a = await conectado(srv, { ...datos(), planes, presupuestos });
+  assert.deepStrictEqual([...srv.filas.keys()].sort(), ['p1', 'p2', 'p3']);
+  const ids = JSON.parse(a.almacen['nosotros.base']).ids;
+  assert.ok(ids.p1 && !ids.malo && !ids.g);
+  await sincronizarYa(a);
+  assert.strictEqual(a.estado().presupuestos[0].gastos.length, 1);
+  assert.match(a.$('app').innerHTML, /salvo 1/);
 });

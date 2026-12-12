@@ -184,6 +184,19 @@ async function bajar(token) {
   }
 }
 
+// Sube un lote y devuelve las filas aceptadas. Ante un 400 lo parte, para que una fila mala no frene las demás.
+async function subirLote(token, lote, cortada) {
+  try {
+    await pedir('/rest/v1/elementos?on_conflict=pareja_id,id', { token, cuerpo: lote, cabeceras: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+    return lote;
+  } catch (e) {
+    if (e.status !== 400) throw e;
+    if (lote.length === 1 || cortada()) return [];
+    const m = lote.length >> 1;
+    return [...await subirLote(token, lote.slice(0, m), cortada), ...await subirLote(token, lote.slice(m), cortada)];
+  }
+}
+
 // Baja todo, lo une con lo de este celular y sube lo que cambió.
 // `local` entrega S en el momento de unir (no antes de la red) y `aplicarUnion` lo guarda.
 async function sincronizar(local, aplicarUnion) {
@@ -203,7 +216,8 @@ async function sincronizar(local, aplicarUnion) {
   const r = unir(S, mia ? guardada.ids : {}, remotas), { previa } = r;
   aplicarUnion(r.S, r.sobran, !(mia && guardada.usuario)); // true: primera unión con esta pareja
   // El servidor rechaza filas enormes: se dejan en este celular en vez de frenar todo.
-  const grandes = r.subir.filter(f => JSON.stringify(f.datos).length > 12000);
+  // Su límite es en bytes (16384 ya guardado como jsonb): 12000 deja margen.
+  const grandes = r.subir.filter(f => new TextEncoder().encode(JSON.stringify(f.datos)).length > 12000);
   const omitidos = new Set(grandes.map(f => f.id));
   const fuera = f => omitidos.has(f.id) || omitidos.has(f.padre_id); // ni los hijos de un contenedor omitido
   const filas = r.subir.filter(f => !fuera(f)).map(f => ({ pareja_id: mio.pareja_id, id: f.id, tipo: f.tipo, padre_id: f.padre_id, datos: f.datos, borrado: f.borrado }));
@@ -213,15 +227,22 @@ async function sincronizar(local, aplicarUnion) {
   r.subir.forEach(({ id }) => { if (id in previa) ids[id] = previa[id]; else delete ids[id]; });
   const anotar = () => localStorage.setItem(BASE, JSON.stringify({ usuario, pareja: mio.pareja_id, ids }));
   anotar();
-  for (let i = 0; i < filas.length; i += 500) {
-    if (cortada()) return null;
-    const lote = filas.slice(i, i + 500);
-    await pedir('/rest/v1/elementos?on_conflict=pareja_id,id', { token, cuerpo: lote, cabeceras: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
-    if (cortada()) return null;
-    lote.forEach(({ id }) => { if (id in r.base) ids[id] = r.base[id]; else delete ids[id]; });
-    anotar();
+  const rechazadas = new Set();
+  let subidas = 0;
+  // Primero los contenedores: si el servidor rechaza uno, sus hijos no se suben.
+  for (const grupo of [filas.filter(f => !f.padre_id), filas.filter(f => f.padre_id)]) {
+    const cola = grupo.filter(f => !rechazadas.has(f.padre_id));
+    for (let i = 0; i < cola.length; i += 500) {
+      if (cortada()) return null;
+      const lote = cola.slice(i, i + 500), hechas = await subirLote(token, lote, cortada);
+      if (cortada()) return null;
+      lote.filter(f => !hechas.includes(f)).forEach(f => rechazadas.add(f.id));
+      hechas.forEach(({ id }) => { if (id in r.base) ids[id] = r.base[id]; else delete ids[id]; });
+      subidas += hechas.length;
+      anotar();
+    }
   }
-  return { subidas: filas.length, grandes: grandes.length };
+  return { subidas, omitidas: grandes.length + rechazadas.size };
 }
 
 if (typeof module !== 'undefined') module.exports = { aFilas, unir, firma };

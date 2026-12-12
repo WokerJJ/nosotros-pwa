@@ -10,7 +10,7 @@ const FECHA_MIN = '2000-01-01', FECHA_MAX = '2100-12-31';
 const fechaValida = s => esFecha(s) && s >= FECHA_MIN && s <= FECHA_MAX; // para lo que se escribe en un campo
 
 const texto = v => typeof v === 'string' ? v : '';
-const idSeguro = v => typeof v === 'string' && /^[\w-]+$/.test(v) ? v : uid();
+const idSeguro = v => typeof v === 'string' && /^[\w-]+$/.test(v) ? v.slice(0, 64) : uid(); // 64: máximo del servidor
 const fecha = v => esFecha(v) ? v : '';
 
 const monto = v => Number.isFinite(v) && v > 0 ? Math.round(v) : 0;

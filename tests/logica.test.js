@@ -146,3 +146,8 @@ test('datosCancion limpia el artista y solo acepta portadas de YouTube o Spotify
   assert.strictEqual(L.datosCancion({ thumbnail_url: 'https://evil.com/x.jpg' }).portada, '');
   assert.strictEqual(L.datosCancion({ thumbnail_url: 'https://i.ytimg.com/a"onerror=1' }).portada, '');
 });
+
+test('un id de más de 64 caracteres se recorta siempre igual (es el máximo del servidor)', () => {
+  const d = { planes: [{ id: 'a'.repeat(80), t: 'x' }], fechas: [], notas: [] };
+  assert.strictEqual(require('../logica.js').normalizar(d).planes[0].id, 'a'.repeat(64));
+});
