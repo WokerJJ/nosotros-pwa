@@ -76,11 +76,11 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 - **Botón +:** 56 px, abajo a la derecha; su acción depende de la pestaña; dentro de un presupuesto agrega un aporte.
 - **Navegación:** Planes · Calendario · Música · Ahorros · Mi zona, con iconos de `iconos.js`. Activa = rosa y 600. "Ahorros" es el nombre corto de presupuestos.
 - **Diálogos:** `<dialog>` nativo; Guardar / Cancelar / Borrar. Un dato no válido deja el diálogo abierto con el motivo en `--del` encima de los botones.
-- **Etiqueta de visibilidad:** "🔒 Privada" (borde `--bd`) o "💞 Compartida" (borde rosa).
+- **Etiqueta de visibilidad:** candado + "Privada" (borde `--bd`) o corazón + "Compartida" (borde rosa).
 - **Nota informativa (`.note`)** y **estado vacío** amable, nunca pantalla en blanco.
 
 ## 7. Iconografía
-Iconos Phosphor duotone (D13). Icono de la app: corazón blanco sobre morado, maskable.
+Iconos Phosphor duotone (D13); tampoco hay emojis en el saludo ni en los avisos. Icono de la app: corazón blanco sobre morado, maskable.
 
 ## 8. Voz y textos
 Cercana, breve, sin culpa. Confirmar solo acciones destructivas. Fechas legibles: "5 mar · en 4 días". Dinero en pesos colombianos sin decimales ("$ 1.500.000").

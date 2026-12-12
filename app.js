@@ -92,12 +92,12 @@ function render() {
     b.classList.toggle('on', b.dataset.t === tab);
     if (b.dataset.t === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
-  $('h1').textContent = S.nombre ? `Hola, ${S.nombre} 💜` : 'Nosotros 💜';
+  $('h1').textContent = S.nombre ? `Hola, ${S.nombre}` : 'Nosotros';
   const ini = S.fechas.find(f => f.id === 'inicio');
   const hay = ini && ini.fecha, n = hay ? Math.max(0, -diff(ini.fecha, hoyISO())) : 0;
   $('dias').textContent = hay ? `${n} día${n === 1 ? '' : 's'}` : '';
   $('sub').textContent = hay ? `desde nuestra primera salida · mesversario ${cuando(proximoMesversario(ini.fecha, hoyISO()) ?? 0)}` : '';
-  const aviso = danado ? `<div class="note" role="alert">⚠️ No pudimos leer tus datos guardados. Apartamos una copia sin cambios: descárgala antes de seguir.<div class="row">${botonRoto}</div></div>` : '';
+  const aviso = danado ? `<div class="note" role="alert">${ICO.alerta}No pudimos leer tus datos guardados. Apartamos una copia sin cambios: descárgala antes de seguir.<div class="row">${botonRoto}</div></div>` : '';
   // Lo abierto pudo borrarse (aquí o en otra pestaña).
   if (!S.planes.some(p => p.id === planAbierto)) planAbierto = null;
   if (!S.listas.some(l => l.id === listaAbierta)) listaAbierta = null;
@@ -153,7 +153,7 @@ const TIPOS = ['Viaje', 'Cita', 'Detalle', 'Otro'];
 const frasco = pct => `<span class="frasco" role="img" aria-label="${pct}% ahorrado"><i style="height:${pct}%"></i><b>${pct}%</b></span>`;
 function vPresu() {
   const p = S.presupuestos.find(x => x.id === abierto);
-  if (!p) return `<div class="note">🫙 Hagan cuentas juntos para un viaje o un plan. Es un registro en este celular: la app no mueve dinero.</div>` +
+  if (!p) return `<div class="note">${ICO.frasco}Hagan cuentas juntos para un viaje o un plan. Es un registro en este celular: la app no mueve dinero.</div>` +
     (S.presupuestos.length ? S.presupuestos.map(x => `<div class="it">${frasco(resumen(x).pct)}<button class="t" data-p="${x.id}"><b>${esc(x.t)}</b><small>${esc(x.tipo)} · ${resumenTxt(resumen(x))}</small></button></div>`).join('') : '<div class="empty">Sin presupuestos. Toca + para empezar uno.</div>');
   const filas = (arr, kind, nombre) => arr.length ? arr.map(x => `<div class="it"><button class="t" data-x="${x.id}" data-k="${kind}"><b>${esc(x[nombre])}</b><small>${pesos(x.valor)}</small></button></div>`).join('') : '<div class="empty">Nada todavía.</div>';
   const r = resumen(p);
@@ -173,8 +173,8 @@ function mover(kind, id) {
 }
 
 function vZona() {
-  return `<div class="note">🔒 Todo esto vive solo en este celular. Marcar una nota como compartida todavía no la envía: se verá en el otro celular cuando haya sincronización. La copia exportada incluye las notas privadas y las fotos, pero no los audios.</div>` +
-    (S.notas.length ? S.notas.map(n => `<div class="it"><button class="t" data-e="${n.id}"><b>${esc(n.t)}</b><small><span class="vis${n.vis === 'Compartida' ? ' si' : ''}">${n.vis === 'Compartida' ? '💞 Compartida' : '🔒 Privada'}</span> ${esc(n.tag)}${n.txt ? ' · ' + esc(n.txt.slice(0, 80)) : ''}</small></button></div>`).join('') : '<div class="empty">Sin notas. Toca + para agregar.</div>') +
+  return `<div class="note">${ICO.candado}Todo esto vive solo en este celular. Marcar una nota como compartida todavía no la envía: se verá en el otro celular cuando haya sincronización. La copia exportada incluye las notas privadas y las fotos, pero no los audios.</div>` +
+    (S.notas.length ? S.notas.map(n => `<div class="it"><button class="t" data-e="${n.id}"><b>${esc(n.t)}</b><small><span class="vis${n.vis === 'Compartida' ? ' si' : ''}">${n.vis === 'Compartida' ? ICO.corazon + 'Compartida' : ICO.candado + 'Privada'}</span> ${esc(n.tag)}${n.txt ? ' · ' + esc(n.txt.slice(0, 80)) : ''}</small></button></div>`).join('') : '<div class="empty">Sin notas. Toca + para agregar.</div>') +
     `<div class="row"><button class="btn" id="exp">Exportar copia</button><button class="btn" id="imp">Importar copia</button><button class="btn" id="nom">Nosotros dos</button>${!danado && copias(ROTO).length ? botonRoto : ''}${copias(RESPALDO).length ? '<button class="btn" id="resp">Descargar respaldo previo</button>' : ''}</div><input type="file" id="file" accept="application/json" hidden>`;
 }
 

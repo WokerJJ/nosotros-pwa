@@ -419,3 +419,11 @@ test('los contadores de fotos y canciones se leen con texto', () => {
   a.pulsar({ f: 'c' });
   assert.match(a.$('app').innerHTML, /2<span class="sr"> fotos<\/span>[\s\S]*1<span class="sr"> canción<\/span>/);
 });
+
+test('la interfaz usa iconos en vez de emojis', () => {
+  const a = montar({ datos: { ...datos(), notas: [{ id: 'n', t: 'a', vis: 'Compartida' }, { id: 'm', t: 'b' }], presupuestos: [{ id: 'v', t: 'V', tipo: 'Viaje', gastos: [{ id: 'g', t: 'g', valor: 1 }], aportes: [{ id: 'a', quien: 'Ana', valor: 1 }] }] } });
+  const pantallas = [a.$('h1').textContent];
+  for (const tab of ['presu', 'zona']) { a.ir(tab); pantallas.push(a.$('app').innerHTML); }
+  pantallas.push(montar({ crudo: '{roto' }).$('app').innerHTML, fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'));
+  for (const h of pantallas) assert.doesNotMatch(h, /\p{Emoji_Presentation}|\u26A0/u);
+});

@@ -122,7 +122,7 @@ body:has(#player:not([hidden])) .fab{bottom:calc(var(--player,240px) + 79px + en
 [data-volver],.btn[data-f]{padding-inline:4px}
 .it>.btn{flex:none}
 .row [data-borrar-lista]{margin-left:auto}
-.it small .ico{width:14px;height:14px;vertical-align:-2px}
+.it small .ico,.note .ico{width:14px;height:14px;vertical-align:-2px}
 h2,.cat b{overflow-wrap:anywhere}
 .cat>.ico{margin:0 0 4px}
 .fotos>label{position:relative}
