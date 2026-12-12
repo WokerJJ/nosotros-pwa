@@ -238,13 +238,18 @@ test('agregar varios planes de una vez, en una categoría nueva', () => {
   assert.deepStrictEqual(a.estado().planes.map(p => [p.t, p.cat]), [['Ir a cine', 'Antojos'], ['Volar cometa', 'Antojos']]);
 });
 
-test('marcar un plan guarda el día en que se hizo y desmarcarlo lo borra', () => {
+test('marcar un plan guarda el día en que se hizo y desmarcarlo lo conserva', () => {
   const a = montar({ datos: { ...datos(), planes: [{ id: 'p', t: 'Cena', cat: 'x' }] } });
   const marcar = checked => a.$('app').onclick({ target: { dataset: { c: 'p' }, id: '', checked, closest: () => null } });
   marcar(true);
   assert.strictEqual(a.estado().planes[0].hecho, '2030-03-10');
   marcar(false);
-  assert.strictEqual(a.estado().planes[0].hecho, '');
+  assert.strictEqual(a.estado().planes[0].hecho, '2030-03-10');
+  a.hoy = '2030-04-01';
+  marcar(true);
+  assert.strictEqual(a.estado().planes[0].hecho, '2030-03-10');
+  marcar(false);
+  assert.deepStrictEqual(a.ver('eventos(S, "2030-01-01", "2030-12-31")').length, 0, 'sin marcar, hecho no cuenta');
 });
 
 test('el calendario de otro mes no mezcla lo que viene desde hoy', () => {

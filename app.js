@@ -202,7 +202,7 @@ function edit(kind, id, base = {}) {
 }
 $('app').onclick = e => {
   const t = e.target, c = t.closest('[data-e]'), f = t.closest('[data-f]');
-  if (t.dataset.c) { const p = S.planes.find(x => x.id === t.dataset.c); p.done = t.checked; p.hecho = t.checked ? hoyISO() : ''; save(); render(); }
+  if (t.dataset.c) { const p = S.planes.find(x => x.id === t.dataset.c); p.done = t.checked; if (t.checked && !p.hecho) p.hecho = hoyISO(); save(); render(); }
   else if (clicRecuerdos(t)) return;
   else if (f) { filtro = f.dataset.f; render(); }
   else if (c) edit(c.dataset.k || { planes: 'planes', zona: 'notas' }[tab], c.dataset.e);
