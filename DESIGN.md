@@ -34,7 +34,7 @@ La app es el cielo nocturno de los dos: fondo **negro** (él), nebulosas **morad
 | `--bd-campo` | `#7d6a99` | Borde de campos de formulario (3:1 o más) |
 | `--tx` | `#f8f0fb` | Texto principal |
 | `--mu` | `#bcaccd` | Texto secundario |
-| `--del` | `#ff7a8a` | Solo eliminar |
+| `--del` | `#ff7a8a` | Eliminar y mensajes de error |
 | `--neb1`, `--neb2` | morado y rosa translúcidos | Nebulosas del fondo |
 | `--sombra` | `0 6px 18px #000a` | Botón flotante |
 
@@ -70,7 +70,7 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 - **Detalle de presupuesto:** frasco, lista de gastos previstos, lista de aportes (quién y cuánto) y botones "+ Gasto" y "+ Aporte".
 - **Botón +:** 56 px, abajo a la derecha; su acción depende de la pestaña.
 - **Navegación:** 📝 Planes · 📅 Calendario · 🫙 Presupuestos · 🔒 Mi zona. Activa = rosa y 600.
-- **Diálogos:** `<dialog>` nativo; Guardar / Cancelar / Borrar.
+- **Diálogos:** `<dialog>` nativo; Guardar / Cancelar / Borrar. Un dato no válido deja el diálogo abierto con el motivo en `--del` encima de los botones.
 - **Etiqueta de visibilidad:** "🔒 Privada" (borde `--bd`) o "💞 Compartida" (borde rosa).
 - **Nota informativa (`.note`)** y **estado vacío** amable, nunca pantalla en blanco.
 

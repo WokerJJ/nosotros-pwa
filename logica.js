@@ -11,7 +11,12 @@ const idSeguro = v => typeof v === 'string' && /^[\w-]+$/.test(v) ? v : uid();
 const fecha = v => esFecha(v) ? v : '';
 
 const monto = v => Number.isFinite(v) && v > 0 ? Math.round(v) : 0;
-const dinero = s => monto(Number(String(s).replace(/\D/g, ''))); // COP: sin decimales
+// COP sin decimales: "$ 50.000" o "50.000,00". Lo demás (decimales, signos, texto, 0) devuelve 0.
+const dinero = s => {
+  const m = /^\s*\$?\s*(\d+|\d{1,3}(?:\.\d{3})+)(?:,00)?\s*$/.exec(s);
+  const n = m ? Number(m[1].replace(/\./g, '')) : 0;
+  return Number.isSafeInteger(n) ? n : 0;
+};
 const pesos = n => '$ ' + n.toLocaleString('es-CO');
 
 function resumen(p) {

@@ -51,12 +51,14 @@ function form(title, fields, v, onSave, onDel) {
       : f.type === 'select' ? `<select name="${f.k}">${f.opts.map(o => `<option${o === v[f.k] ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`
       : `<input type="${f.type || 'text'}"${f.mode ? ` inputmode="${f.mode}"` : ''} name="${f.k}" value="${val}">`;
     return `<label>${esc(f.label)}${f.req ? inp.replace(/^<(\w+)/, '<$1 required') : inp}</label>`;
-  }).join('') + `<div class="row"><button class="btn main" value="ok">Guardar</button><button class="btn" value="x" formnovalidate>Cancelar</button>${onDel ? '<button class="btn del" value="del" type="button" id="del">Borrar</button>' : ''}</div></form>`;
+  }).join('') + `<p class="error" role="alert"></p><div class="row"><button class="btn main" value="ok">Guardar</button><button class="btn" value="x" formnovalidate>Cancelar</button>${onDel ? '<button class="btn del" value="del" type="button" id="del">Borrar</button>' : ''}</div></form>`;
   const fm = d.querySelector('form');
   fm.onsubmit = e => {
     if (e.submitter && e.submitter.value === 'ok') {
       const o = {}; fields.forEach(f => o[f.k] = fm.elements[f.k].value.trim());
       if (fields.some(f => f.req && !o[f.k])) { e.preventDefault(); return; }
+      const mal = fields.map(f => f.check && f.check(o[f.k], o)).find(Boolean);
+      if (mal) { e.preventDefault(); fm.querySelector('.error').textContent = mal; return; }
       onSave(o); save(); render();
     }
   };
@@ -133,7 +135,7 @@ function vPresu() {
 function mover(kind, id) {
   const p = S.presupuestos.find(x => x.id === abierto), arr = p[kind], it = arr.find(x => x.id === id), gasto = kind === 'gastos';
   const primero = gasto ? { k: 't', label: 'En qué', req: 1 } : { k: 'quien', label: 'Quién aporta', type: 'select', opts: [...new Set([S.nombre || 'Yo', 'Pareja', ...(it ? [it.quien] : [])])] };
-  form(gasto ? 'Gasto previsto' : 'Aporte', [primero, { k: 'valor', label: 'Valor en pesos', mode: 'numeric', req: 1 }], it || {}, o => {
+  form(gasto ? 'Gasto previsto' : 'Aporte', [primero, { k: 'valor', label: 'Valor en pesos', mode: 'numeric', req: 1, check: v => dinero(v) ? '' : 'Escribe pesos sin decimales, por ejemplo 50.000' }], it || {}, o => {
     o.valor = dinero(o.valor);
     if (it) Object.assign(it, o); else arr.push({ id: uid(), ...o });
   }, it ? () => arr.splice(arr.indexOf(it), 1) : null);

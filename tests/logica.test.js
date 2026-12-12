@@ -68,3 +68,8 @@ test('normalizar limpia presupuestos', () => {
   assert.strictEqual(r.presupuestos[0].gastos[0].valor, 0);
   assert.strictEqual(r.presupuestos[0].aportes[0].valor, 0);
 });
+
+test('dinero solo acepta pesos enteros, con $ y puntos de miles opcionales', () => {
+  for (const [s, n] of [['50000', 50000], ['$50.000', 50000], ['50.000,00', 50000], [' $ 1.500.000 ', 1500000]]) assert.strictEqual(L.dinero(s), n, s);
+  for (const s of ['12,5', '50.000,50', '1.5', '50,000', '-500', '+5', '12abc', '1.50.000', '', '0']) assert.strictEqual(L.dinero(s), 0, s);
+});

@@ -1,0 +1,78 @@
+// Pruebas de app.js sin navegador ni dependencias: un DOM mínimo dentro de `vm`.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const codigo = ['logica.js', 'app.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
+
+function elemento() {
+  let html = '', hijos = {};
+  return {
+    dataset: {}, attrs: {}, textContent: '', scrollLeft: 0, open: false, enfocado: 0,
+    classList: { toggle() {} },
+    get innerHTML() { return html; }, set innerHTML(v) { html = v; hijos = {}; },
+    querySelector(s) { return hijos[s] ||= elemento(); },
+    setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; },
+    showModal() { this.open = true; }, close() { this.open = false; }, click() {}, focus() { this.enfocado++; }
+  };
+}
+
+function montar({ datos, crudo, hoy = '2030-03-10', almacen = {} } = {}) {
+  if (datos) almacen['nosotros.v1'] = JSON.stringify(datos);
+  if (crudo) almacen['nosotros.v1'] = crudo;
+  const ids = {}, nav = ['planes', 'fechas', 'presu', 'zona'].map(t => Object.assign(elemento(), { dataset: { t } }));
+  const app = { almacen, hoy, lleno: false, respuesta: true, mensajes: [], descargas: [], oyentes: {} };
+  const Reloj = class extends Date { constructor(...a) { super(...(a.length ? a : [app.hoy + 'T12:00:00'])); } };
+  const $ = id => ids[id] ||= elemento();
+  const ctx = vm.createContext({
+    console, Date: Reloj, scrollTo() {}, setTimeout() {}, navigator: {},
+    confirm: m => { app.mensajes.push(m); return app.respuesta; }, alert: m => app.mensajes.push(m),
+    Blob: class { constructor(p) { this.texto = p.join(''); } },
+    URL: { createObjectURL: b => { app.descargas.push(b.texto); return 'blob:x'; }, revokeObjectURL() {} },
+    addEventListener: (t, f) => { app.oyentes[t] = f; },
+    document: { getElementById: $, querySelectorAll: () => nav, createElement: elemento, activeElement: null, addEventListener: (t, f) => { app.oyentes[t] = f; } },
+    localStorage: {
+      getItem: k => k in almacen ? almacen[k] : null,
+      setItem: (k, v) => { if (app.lleno) throw new Error('QuotaExceededError'); almacen[k] = String(v); },
+      key: i => Object.keys(almacen)[i] ?? null,
+      get length() { return Object.keys(almacen).length; }
+    }
+  });
+  codigo.forEach(c => vm.runInContext(c, ctx));
+  return Object.assign(app, {
+    $, nav, ctx,
+    ver: expr => vm.runInContext(expr, ctx),
+    estado: () => JSON.parse(vm.runInContext('JSON.stringify(S)', ctx)),
+    pulsar(dataset = {}, id = '') {
+      const t = { dataset, id, closest: s => { const m = s.match(/^\[data-(\w+)\]$/); return m && m[1] in dataset ? t : null; } };
+      $('app').onclick({ target: t });
+    },
+    ir: tab => $('nav').onclick({ target: { closest: () => nav.find(b => b.dataset.t === tab) } }),
+    // Envía el diálogo abierto; devuelve true si se quedó abierto.
+    enviar(valores) {
+      const fm = $('dlg').querySelector('form');
+      let retenido = false;
+      fm.elements = new Proxy({}, { get: (_, k) => ({ value: valores[k] ?? '' }) });
+      fm.onsubmit({ submitter: { value: 'ok' }, preventDefault() { retenido = true; } });
+      if (!retenido) $('dlg').close();
+      return retenido;
+    }
+  });
+}
+
+const datos = () => ({ nombre: 'Ana', pareja: 'Beto', planes: [], fechas: [], notas: [], presupuestos: [{ id: 'v', t: 'Viaje', tipo: 'Viaje', gastos: [], aportes: [] }] });
+const enDetalle = d => { const a = montar({ datos: d || datos() }); a.ir('presu'); a.pulsar({ p: 'v' }); return a; };
+
+test('un valor con decimales o signo deja el diálogo abierto con mensaje', () => {
+  const a = enDetalle();
+  for (const valor of ['12,5', '-500', '0', 'mil']) {
+    a.pulsar({ n: 'gastos' });
+    assert.strictEqual(a.enviar({ t: 'Bus', valor }), true, valor);
+    assert.match(a.$('dlg').querySelector('form').querySelector('.error').textContent, /pesos/);
+  }
+  assert.deepStrictEqual(a.estado().presupuestos[0].gastos, []);
+  assert.strictEqual(a.enviar({ t: 'Bus', valor: '50.000,00' }), false);
+  assert.strictEqual(a.estado().presupuestos[0].gastos[0].valor, 50000);
+});
