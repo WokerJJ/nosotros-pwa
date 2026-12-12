@@ -290,8 +290,8 @@ async function ponerAlDia() {
     const r = await sincronizar(() => $('dlg').open ? null : S, (nuevo, sobran, primera) => {
       if (primera) apartar(RESPALDO, JSON.stringify(S)); // si no cabe, no se une nada
       S = normalizar(nuevo); save(); sobran.forEach(id => borrarArchivo(id).catch(() => {})); render();
-    });
-    avisar(!r ? '' : r.omitidas ? `Sincronizado, salvo ${r.omitidas} elemento(s) con demasiado texto o que el servidor no aceptó.` : r.atrasadas ? 'Algo cambió mientras se subía: vuelve a sincronizar.' : `Sincronizado a las ${new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}.`);
+    }, () => confirm('Esta cuenta está unida a una pareja distinta a la de antes. ¿Compartir con ella lo que hay en este celular?'));
+    avisar(!r ? '' : r.rechazada ? 'No se subió nada y este celular quedó desconectado.' : r.omitidas ? `Sincronizado, salvo ${r.omitidas} elemento(s) con demasiado texto o que el servidor no aceptó.` : r.atrasadas ? 'Algo cambió mientras se subía: vuelve a sincronizar.' : `Sincronizado a las ${new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}.`);
   } catch (e) {
     avisar(e.sinPareja ? 'Esta cuenta todavía no está unida a una pareja.' : !sesion() ? 'La sesión venció: vuelve a conectarte.' : 'No se pudo sincronizar. Revisa el internet e inténtalo de nuevo.');
   } finally { enCurso = false; }

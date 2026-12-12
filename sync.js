@@ -144,7 +144,7 @@ function unir(S, base, remotas) {
 // --- red ---
 const SUPABASE = 'https://reepzvgwewdtkhmlgtqb.supabase.co';
 const CLAVE_PUBLICA = 'sb_publishable_-Ob_avF1-qN-CFOjfpDYPQ_9nKOwZiY'; // pública por diseño: protege RLS
-const SESION = 'nosotros.sesion', BASE = 'nosotros.base';
+const SESION = 'nosotros.sesion', BASE = 'nosotros.base', PAREJA = 'nosotros.pareja';
 const sesion = () => { try { return JSON.parse(localStorage.getItem(SESION)); } catch (e) { return null; } };
 // Al importar o desconectar cambia la generación: una sincronización ya empezada no vuelve a escribir.
 let generacion = 0;
@@ -168,16 +168,27 @@ async function pedir(ruta, { token, cuerpo, cabeceras } = {}) {
 const guardarSesion = r => localStorage.setItem(SESION, JSON.stringify({ usuario: r.user.id, correo: r.user.email, token: r.access_token, renovar: r.refresh_token, vence: Date.now() + r.expires_in * 1000 }));
 const entrar = async (correo, clave) => guardarSesion(await pedir('/auth/v1/token?grant_type=password', { cuerpo: { email: correo, password: clave } }));
 // La base se conserva: al volver a entrar hace falta para saber qué se borró aquí mientras tanto.
-const salir = () => { cortar(); localStorage.removeItem(SESION); };
+const olvidarSesion = () => { cortar(); localStorage.removeItem(SESION); };
+const renovarSesion = s => pedir('/auth/v1/token?grant_type=refresh_token', { cuerpo: { refresh_token: s.renovar } });
+async function revocar(s) {
+  const token = s.vence - Date.now() > 60000 ? s.token : (await renovarSesion(s)).access_token;
+  await pedir('/auth/v1/logout?scope=local', { token, cuerpo: {} });
+}
+// Desconecta de inmediato; avisar al servidor no bloquea y sin red se omite.
+function salir() {
+  const s = sesion();
+  olvidarSesion();
+  if (s) revocar(s).catch(() => {});
+}
 
 async function tokenVigente() {
   const s = sesion();
   if (s.vence - Date.now() > 60000) return s.token;
   const mia = generacion;
   try {
-    const nueva = await pedir('/auth/v1/token?grant_type=refresh_token', { cuerpo: { refresh_token: s.renovar } });
+    const nueva = await renovarSesion(s);
     if (mia === generacion) guardarSesion(nueva);
-  } catch (e) { if (mia === generacion && (e.status === 400 || e.status === 401)) salir(); throw e; }
+  } catch (e) { if (mia === generacion && (e.status === 400 || e.status === 401)) olvidarSesion(); throw e; }
   return sesion()?.token;
 }
 
@@ -209,13 +220,19 @@ async function subirLote(token, lote, cortada) {
 
 // Baja todo, lo une con lo de este celular y sube lo que cambió.
 // `local` entrega S en el momento de unir (no antes de la red) y `aplicarUnion` lo guarda.
-async function sincronizar(local, aplicarUnion) {
+async function sincronizar(local, aplicarUnion, confirmarPareja) {
   const generacionInicial = generacion, cortada = () => generacion !== generacionInicial;
   const token = await tokenVigente();
   if (cortada()) return null;
   const { usuario } = sesion();
   const [mio] = await pedir(`/rest/v1/miembros?select=pareja_id&usuario_id=eq.${usuario}`, { token });
   if (!mio) throw Object.assign(new Error('sin pareja'), { sinPareja: true });
+  // Lo de este celular pudo compartirse con otra pareja: no se sube a la nueva sin preguntar.
+  const anterior = localStorage.getItem(PAREJA);
+  if (anterior && anterior !== mio.pareja_id) {
+    if (!confirmarPareja()) { salir(); return { rechazada: true }; }
+    localStorage.setItem(PAREJA, mio.pareja_id);
+  }
   const remotas = await bajar(token);
   let guardada; try { guardada = JSON.parse(localStorage.getItem(BASE)); } catch (e) { guardada = null; }
   if (cortada()) return null;
@@ -237,7 +254,7 @@ async function sincronizar(local, aplicarUnion) {
   // Lo pendiente conserva la base anterior: sigue pendiente, no "nuevo".
   const ids = { ...r.base };
   r.subir.forEach(({ id }) => { if (id in previa) ids[id] = previa[id]; else delete ids[id]; });
-  const anotar = () => localStorage.setItem(BASE, JSON.stringify({ usuario, pareja: mio.pareja_id, ids }));
+  const anotar = () => { localStorage.setItem(BASE, JSON.stringify({ usuario, pareja: mio.pareja_id, ids })); localStorage.setItem(PAREJA, mio.pareja_id); };
   anotar();
   const rechazadas = new Set();
   let subidas = 0, atrasadas = 0;

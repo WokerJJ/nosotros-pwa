@@ -705,3 +705,28 @@ test('un celular que ya tenía ids aleatorios los conserva al cargar', () => {
   const a = montar({ datos: { ...datos(), planes: [{ id: 'k3j9x2', t: 'Salir por un helado', cat: 'Citas románticas' }] } });
   assert.strictEqual(a.estado().planes[0].id, 'k3j9x2');
 });
+
+test('desconectar revoca la sesión en el servidor, y sin red desconecta igual', async () => {
+  for (const sinRed of [false, true]) {
+    const srv = servidorFalso(), a = await conectado(srv);
+    if (sinRed) srv.fetch = async () => { throw new Error('sin red'); };
+    a.ir('zona'); a.pulsar({}, 'salir');
+    assert.ok(!('nosotros.sesion' in a.almacen));
+    await esperar();
+    const salida = srv.pedidos.find(p => p.url.includes('/auth/v1/logout'));
+    assert.strictEqual(salida?.cabeceras.Authorization, sinRed ? undefined : 'Bearer t');
+  }
+});
+
+test('si cambió la pareja se pide confirmación antes de subir nada', async () => {
+  for (const acepta of [false, true]) {
+    const srv = servidorFalso(), a = await conectado(srv);
+    a.respuesta = acepta; a.mensajes.length = 0; srv.pedidos.length = 0;
+    srv.pareja = 'nueva'; srv.filas.clear();
+    await sincronizarYa(a);
+    assert.match(a.mensajes.join(), /pareja distinta/);
+    assert.strictEqual(subidas(srv).length, acepta ? 1 : 0);
+    assert.strictEqual('nosotros.sesion' in a.almacen, acepta);
+    if (acepta) { a.mensajes.length = 0; await sincronizarYa(a); assert.deepStrictEqual(a.mensajes, []); }
+  }
+});
