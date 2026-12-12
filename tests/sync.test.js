@@ -245,3 +245,13 @@ test('restaurar una copia revive las veces que se habían quitado', () => {
     assert.deepStrictEqual(c.S.planes[0].quitadas || [], []);
   }
 });
+
+test('en la primera unión se juntan las veces que cada uno ya había contado', () => {
+  const contado = (vez, extra = {}) => vacio({ planes: [plan('p', 'Helado', { repite: true, veces: [vez], done: true, hecho: vez.slice(0, 10), ...extra })] });
+  const [a, b] = dos(contado('2030-01-01#aa'), contado('2030-01-02#bb'));
+  a.sync(); b.sync(); a.sync();
+  for (const c of [a, b]) {
+    assert.deepStrictEqual([...c.S.planes[0].veces], ['2030-01-01#aa', '2030-01-02#bb']);
+    assert.strictEqual(c.S.planes[0].hecho, '2030-01-02');
+  }
+});
