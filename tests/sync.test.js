@@ -162,3 +162,12 @@ test('una nota privada se protege aunque no haya base', () => {
   assert.strictEqual(a.S.notas[0].txt, 'mío');
   assert.ok(s.get('n').borrado);
 });
+
+test('un hijo sin su contenedor no se anota en la base ni se borra después', () => {
+  const s = new Map([['g', { id: 'g', tipo: 'gasto', padre_id: 'v', borrado: false, datos: { t: 'Bus', valor: 5 } }]]);
+  const a = celular(s, vacio());
+  a.sync();
+  assert.ok(!('g' in a.base));
+  assert.strictEqual(a.sync().subir.length, 0);
+  assert.strictEqual(s.get('g').borrado, false);
+});

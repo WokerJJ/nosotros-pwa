@@ -513,3 +513,22 @@ test('la base de otro usuario o de otra pareja no se usa', async () => {
     assert.strictEqual(srv.filas.get('p').borrado, false);
   }
 });
+
+const largo = 'a'.repeat(13000);
+
+test('un elemento demasiado grande conserva la base: la versión corta del servidor no lo pisa', async () => {
+  const srv = servidorFalso(), a = await conectado(srv, { ...conPlan(), planes: [{ id: 'p', t: 'Cena', cat: 'x', notas: 'corta' }] });
+  a.ver(`S.planes[0].notas = '${largo}'; save()`);
+  await sincronizarYa(a); await sincronizarYa(a);
+  assert.strictEqual(a.estado().planes[0].notas, largo);
+  assert.strictEqual(srv.filas.get('p').datos.notas, 'corta');
+  assert.match(a.$('app').innerHTML, /demasiado/);
+});
+
+test('no se suben los hijos de un contenedor omitido', async () => {
+  const srv = servidorFalso();
+  const a = await conectado(srv, { ...datos(), presupuestos: [{ id: 'v', t: largo, tipo: 'Viaje', gastos: [{ id: 'g', t: 'Bus', valor: 5 }], aportes: [] }] });
+  assert.ok(!srv.filas.has('v') && !srv.filas.has('g'));
+  assert.ok(!('g' in JSON.parse(a.almacen['nosotros.base']).ids));
+  assert.strictEqual(a.estado().presupuestos[0].gastos.length, 1);
+});

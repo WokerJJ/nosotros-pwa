@@ -122,7 +122,8 @@ function unir(S, base, remotas) {
     else if (r && r.borrado) { sobran.push(...quitarRemoto(nuevo, l)); queda = null; }
     else if (r) { queda = r; aplicar(nuevo, r); }
     else subir.push({ ...l, borrado: false });
-    if (queda) sig[id] = firma(queda.datos);
+    // Un hijo sin contenedor no llegó a aplicarse: anotarlo lo haría pasar por borrado aquí.
+    if (queda) { if (!queda.padre_id || contenedor(nuevo, queda.padre_id)) sig[id] = firma(queda.datos); }
     else if (r && r.borrado) sig[id] = BORRADO;
   }
   return { S: nuevo, subir, base: sig, sobran };
@@ -179,14 +180,18 @@ async function sincronizar(local, aplicarUnion) {
   if (!S) return null; // ocupado: se intenta después
   // La base solo vale para el mismo usuario y la misma pareja.
   const mia = guardada && guardada.usuario === usuario && (guardada.pareja ?? mio.pareja_id) === mio.pareja_id;
-  const r = unir(S, mia ? guardada.ids : {}, remotas);
+  const previa = mia ? guardada.ids : {};
+  const r = unir(S, previa, remotas);
   aplicarUnion(r.S, r.sobran);
   // El servidor rechaza filas enormes: se dejan en este celular en vez de frenar todo.
   const grandes = r.subir.filter(f => JSON.stringify(f.datos).length > 12000);
-  const filas = r.subir.filter(f => !grandes.includes(f)).map(f => ({ pareja_id: mio.pareja_id, id: f.id, tipo: f.tipo, padre_id: f.padre_id, datos: f.datos, borrado: f.borrado }));
+  const omitidos = new Set(grandes.map(f => f.id));
+  const fuera = f => omitidos.has(f.id) || omitidos.has(f.padre_id); // ni los hijos de un contenedor omitido
+  const filas = r.subir.filter(f => !fuera(f)).map(f => ({ pareja_id: mio.pareja_id, id: f.id, tipo: f.tipo, padre_id: f.padre_id, datos: f.datos, borrado: f.borrado }));
   for (let i = 0; i < filas.length; i += 500)
     await pedir('/rest/v1/elementos?on_conflict=pareja_id,id', { token, cuerpo: filas.slice(i, i + 500), cabeceras: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
-  grandes.forEach(f => delete r.base[f.id]);
+  // Lo que no subió conserva la base anterior: sigue pendiente, no "nuevo".
+  r.subir.filter(fuera).forEach(({ id }) => { if (id in previa) r.base[id] = previa[id]; else delete r.base[id]; });
   localStorage.setItem(BASE, JSON.stringify({ usuario, pareja: mio.pareja_id, ids: r.base })); // solo si todo se subió
   return { subidas: filas.length, grandes: grandes.length };
 }
