@@ -16,14 +16,14 @@ function seed() {
   for (const [cat, [, items]] of Object.entries(CATS)) for (const t of items) planes.push({ id: uid(), cat, t, done: false, fecha: '', notas: '' });
   return { nombre: '', planes, fechas: [
     { id: 'inicio', t: 'Primera salida', fecha: '2030-01-01' },
-  ], notas: [] };
+  ], notas: [], presupuestos: [] };
 }
 function load() {
   const raw = localStorage.getItem(KEY);
   if (raw) try { return normalizar(JSON.parse(raw)); } catch (e) { localStorage.setItem(KEY + '.roto', raw); } // no perder lo guardado
   return seed();
 }
-let S = load(), tab = 'planes', filtro = 'Todas';
+let S = load(), tab = 'planes', filtro = 'Todas', abierto = null; // abierto: id del presupuesto en detalle
 let sel = iso(new Date()), mes = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 const $ = id => document.getElementById(id);
@@ -49,7 +49,7 @@ function form(title, fields, v, onSave, onDel) {
     const val = esc(v[f.k] ?? '');
     const inp = f.type === 'textarea' ? `<textarea name="${f.k}">${val}</textarea>`
       : f.type === 'select' ? `<select name="${f.k}">${f.opts.map(o => `<option${o === v[f.k] ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`
-      : `<input type="${f.type || 'text'}" name="${f.k}" value="${val}">`;
+      : `<input type="${f.type || 'text'}"${f.mode ? ` inputmode="${f.mode}"` : ''} name="${f.k}" value="${val}">`;
     return `<label>${esc(f.label)}${f.req ? inp.replace(/^<(\w+)/, '<$1 required') : inp}</label>`;
   }).join('') + `<div class="row"><button class="btn main" value="ok">Guardar</button><button class="btn" value="x" formnovalidate>Cancelar</button>${onDel ? '<button class="btn del" value="del" type="button" id="del">Borrar</button>' : ''}</div></form>`;
   const fm = d.querySelector('form');
@@ -72,7 +72,7 @@ function render() {
   const hay = ini && ini.fecha, n = hay ? Math.max(0, -diff(ini.fecha)) : 0;
   $('dias').textContent = hay ? `${n} día${n === 1 ? '' : 's'}` : '';
   $('sub').textContent = hay ? `desde nuestra primera salida · mesversario ${cuando(nextMonthly(ini.fecha) ?? 0)}` : '';
-  $('app').innerHTML = { planes: vPlanes, fechas: vFechas, zona: vZona }[tab]();
+  $('app').innerHTML = { planes: vPlanes, fechas: vFechas, presu: vPresu, zona: vZona }[tab]();
 }
 function vPlanes() {
   const hechos = S.planes.filter(p => p.done).length, n = S.planes.length;
@@ -116,21 +116,50 @@ function vFechas() {
   const sin = S.fechas.filter(f => !f.fecha);
   return h + (sin.length ? '<h2>Sin fecha</h2>' + sin.map(f => evento({ ...f, tipo: 'fecha' })).join('') : '');
 }
+const TIPOS = ['Viaje', 'Cita', 'Detalle', 'Otro'];
+const frasco = pct => `<span class="frasco" role="img" aria-label="${pct}% ahorrado"><i style="height:${pct}%"></i><b>${pct}%</b></span>`;
+const resumenTxt = r => r.total ? `${pesos(r.ahorrado)} de ${pesos(r.total)} · ${r.falta ? 'faltan ' + pesos(r.falta) : '¡completo! 💞'}` : 'Agrega los gastos para saber la meta';
+function vPresu() {
+  const p = S.presupuestos.find(x => x.id === abierto);
+  if (!p) return `<div class="note">🫙 Hagan cuentas juntos para un viaje o un plan. Es un registro en este celular: la app no mueve dinero.</div>` +
+    (S.presupuestos.length ? S.presupuestos.map(x => `<div class="it">${frasco(resumen(x).pct)}<button class="t" data-p="${x.id}"><b>${esc(x.t)}</b><small>${esc(x.tipo)} · ${resumenTxt(resumen(x))}</small></button></div>`).join('') : '<div class="empty">Sin presupuestos. Toca + para empezar uno.</div>');
+  const filas = (arr, kind, nombre) => arr.length ? arr.map(x => `<div class="it"><button class="t" data-x="${x.id}" data-k="${kind}"><b>${esc(x[nombre])}</b><small>${pesos(x.valor)}</small></button></div>`).join('') : '<div class="empty">Nada todavía.</div>';
+  const r = resumen(p);
+  return `<button class="btn" id="volver">‹ Presupuestos</button><div class="detalle">${frasco(r.pct)}<div><h2>${esc(p.t)}</h2><small>${esc(p.tipo)} · ${resumenTxt(r)}</small></div></div>` +
+    `<div class="row"><button class="btn main" data-n="gastos">+ Gasto</button><button class="btn main" data-n="aportes">+ Aporte</button><button class="btn" data-e="${p.id}" data-k="presupuestos">Editar</button></div>` +
+    `<h2>Gastos previstos</h2>${filas(p.gastos, 'gastos', 't')}<h2>Aportes</h2>${filas(p.aportes, 'aportes', 'quien')}`;
+}
+// Diálogo para un gasto o un aporte dentro del presupuesto abierto.
+function mover(kind, id) {
+  const p = S.presupuestos.find(x => x.id === abierto), arr = p[kind], it = arr.find(x => x.id === id), gasto = kind === 'gastos';
+  const primero = gasto ? { k: 't', label: 'En qué', req: 1 } : { k: 'quien', label: 'Quién aporta', type: 'select', opts: [...new Set([S.nombre || 'Yo', 'Pareja', ...(it ? [it.quien] : [])])] };
+  form(gasto ? 'Gasto previsto' : 'Aporte', [primero, { k: 'valor', label: 'Valor en pesos', mode: 'numeric', req: 1 }], it || {}, o => {
+    o.valor = dinero(o.valor);
+    if (it) Object.assign(it, o); else arr.push({ id: uid(), ...o });
+  }, it ? () => arr.splice(arr.indexOf(it), 1) : null);
+}
+
 function vZona() {
-  return `<div class="note">🔒 Esta zona vive solo en este celular. Ideas, cosas que quieres recordar de la otra persona, sorpresas.</div>` +
-    (S.notas.length ? S.notas.map(n => `<div class="it"><button class="t" data-e="${n.id}"><b>${esc(n.t)}</b><small>${esc(n.tag)}${n.txt ? ' · ' + esc(n.txt.slice(0, 80)) : ''}</small></button></div>`).join('') : '<div class="empty">Sin notas. Toca + para agregar.</div>') +
+  return `<div class="note">🔒 Todo esto vive solo en este celular. Marcar una nota como compartida todavía no la envía: se verá en el otro celular cuando haya sincronización. La copia exportada incluye también las privadas.</div>` +
+    (S.notas.length ? S.notas.map(n => `<div class="it"><button class="t" data-e="${n.id}"><b>${esc(n.t)}</b><small><span class="vis${n.vis === 'Compartida' ? ' si' : ''}">${n.vis === 'Compartida' ? '💞 Compartida' : '🔒 Privada'}</span> ${esc(n.tag)}${n.txt ? ' · ' + esc(n.txt.slice(0, 80)) : ''}</small></button></div>`).join('') : '<div class="empty">Sin notas. Toca + para agregar.</div>') +
     `<div class="row"><button class="btn" id="exp">Exportar copia</button><button class="btn" id="imp">Importar copia</button><button class="btn" id="nom">Mi nombre</button></div><input type="file" id="file" accept="application/json" hidden>`;
 }
 
 // --- acciones ---
 const planF = () => [{ k: 't', label: 'Plan', req: 1 }, { k: 'cat', label: 'Categoría', type: 'select', opts: [...new Set([...Object.keys(CATS), ...S.planes.map(p => p.cat)])] }, { k: 'fecha', label: 'Fecha (opcional)', type: 'date' }, { k: 'notas', label: 'Notas', type: 'textarea' }];
 const fechaF = [{ k: 't', label: 'Qué', req: 1 }, { k: 'fecha', label: 'Fecha', type: 'date', req: 1 }];
-const notaF = [{ k: 't', label: 'Título', req: 1 }, { k: 'tag', label: 'Etiqueta', type: 'select', opts: TAGS }, { k: 'txt', label: 'Nota', type: 'textarea' }];
+const notaF = [{ k: 't', label: 'Título', req: 1 }, { k: 'tag', label: 'Etiqueta', type: 'select', opts: TAGS }, { k: 'txt', label: 'Nota', type: 'textarea' }, { k: 'vis', label: 'Quién la puede ver', type: 'select', opts: ['Privada', 'Compartida'] }];
+const presuF = [{ k: 't', label: 'Para qué', req: 1 }, { k: 'tipo', label: 'Tipo', type: 'select', opts: TIPOS }];
 function edit(kind, id, base = {}) {
   const arr = S[kind], it = arr.find(x => x.id === id);
-  const cfg = { planes: ['Plan', planF()], fechas: ['Fecha', fechaF], notas: ['Nota', notaF] }[kind];
+  const cfg = { planes: ['Plan', planF()], fechas: ['Fecha', fechaF], notas: ['Nota', notaF], presupuestos: ['Presupuesto', presuF] }[kind];
   form(cfg[0], cfg[1], it || (kind === 'notas' ? { tag: TAGS[0] } : kind === 'planes' ? { cat: filtro === 'Todas' ? 'Citas románticas' : filtro } : base), o => {
-    if (it) Object.assign(it, o); else arr.push({ id: uid(), done: false, ...o });
+    if (it) Object.assign(it, o);
+    else {
+      const nuevo = { id: uid(), ...(kind === 'planes' && { done: false }), ...(kind === 'presupuestos' && { gastos: [], aportes: [] }), ...o };
+      arr.push(nuevo);
+      if (kind === 'presupuestos') abierto = nuevo.id;
+    }
   }, it && it.id !== 'inicio' ? () => arr.splice(arr.indexOf(it), 1) : null);
 }
 $('app').onclick = e => {
@@ -138,6 +167,10 @@ $('app').onclick = e => {
   if (t.dataset.c) { const p = S.planes.find(x => x.id === t.dataset.c); p.done = t.checked; save(); render(); }
   else if (f) { filtro = f.dataset.f; render(); }
   else if (c) edit(c.dataset.k || { planes: 'planes', zona: 'notas' }[tab], c.dataset.e);
+  else if (t.closest('[data-p]')) { abierto = t.closest('[data-p]').dataset.p; render(); scrollTo(0, 0); }
+  else if (t.closest('[data-x]')) { const x = t.closest('[data-x]'); mover(x.dataset.k, x.dataset.x); }
+  else if (t.dataset.n) mover(t.dataset.n);
+  else if (t.id === 'volver') { abierto = null; render(); }
   else if (t.closest('[data-d]')) { sel = t.closest('[data-d]').dataset.d; render(); }
   else if (t.closest('[data-m]')) { mes = new Date(mes.getFullYear(), mes.getMonth() + +t.closest('[data-m]').dataset.m, 1); sel = ''; render(); }
   else if (t.id === 'exp') {
@@ -154,8 +187,8 @@ $('app').onchange = e => {
     if (confirm('Esto reemplaza los datos de este celular. ¿Continuar?')) { S = n; save(); render(); }
   }).catch(() => alert('Archivo no válido'));
 };
-$('fab').onclick = () => edit({ planes: 'planes', fechas: 'fechas', zona: 'notas' }[tab], undefined, tab === 'fechas' ? { fecha: sel } : {});
-$('nav').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; render(); scrollTo(0, 0); } };
+$('fab').onclick = () => tab === 'presu' && S.presupuestos.some(p => p.id === abierto) ? mover('gastos') : edit({ planes: 'planes', fechas: 'fechas', presu: 'presupuestos', zona: 'notas' }[tab], undefined, tab === 'fechas' ? { fecha: sel } : {});
+$('nav').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; abierto = null; render(); scrollTo(0, 0); } };
 function pedirNombre() { form('¿Cómo te llamas?', [{ k: 'nombre', label: 'Nombre' }], { nombre: S.nombre }, o => { S.nombre = o.nombre; }); }
 
 // --- self-check de la lógica de fechas (solo avisa en consola) ---

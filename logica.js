@@ -10,6 +10,15 @@ const texto = v => typeof v === 'string' ? v : '';
 const idSeguro = v => typeof v === 'string' && /^[\w-]+$/.test(v) ? v : uid();
 const fecha = v => esFecha(v) ? v : '';
 
+const monto = v => Number.isFinite(v) && v > 0 ? Math.round(v) : 0;
+const dinero = s => monto(Number(String(s).replace(/\D/g, ''))); // COP: sin decimales
+const pesos = n => '$ ' + n.toLocaleString('es-CO');
+
+function resumen(p) {
+  const suma = a => a.reduce((s, x) => s + x.valor, 0), total = suma(p.gastos), ahorrado = suma(p.aportes);
+  return { total, ahorrado, falta: Math.max(0, total - ahorrado), pct: total ? Math.min(100, Math.floor(ahorrado / total * 100)) : 0 };
+}
+
 function lista(d, k, limpiar) {
   if (!Array.isArray(d[k]) || !d[k].every(x => x && typeof x === 'object')) throw new Error(`Copia inválida: ${k}`);
   return d[k].map(limpiar);
@@ -22,7 +31,12 @@ function normalizar(d) {
     nombre: texto(d.nombre),
     planes: lista(d, 'planes', p => ({ id: idSeguro(p.id), cat: texto(p.cat), t: texto(p.t), done: p.done === true, fecha: fecha(p.fecha), notas: texto(p.notas) })),
     fechas: lista(d, 'fechas', f => ({ id: idSeguro(f.id), t: texto(f.t), fecha: fecha(f.fecha) })),
-    notas: lista(d, 'notas', n => ({ id: idSeguro(n.id), t: texto(n.t), tag: texto(n.tag), txt: texto(n.txt) }))
+    notas: lista(d, 'notas', n => ({ id: idSeguro(n.id), t: texto(n.t), tag: texto(n.tag), txt: texto(n.txt), vis: n.vis === 'Compartida' ? 'Compartida' : 'Privada' })),
+    presupuestos: d.presupuestos === undefined ? [] : lista(d, 'presupuestos', p => ({
+      id: idSeguro(p.id), t: texto(p.t), tipo: texto(p.tipo),
+      gastos: lista(p, 'gastos', g => ({ id: idSeguro(g.id), t: texto(g.t), valor: monto(g.valor) })),
+      aportes: p.aportes === undefined ? [] : lista(p, 'aportes', a => ({ id: idSeguro(a.id), quien: texto(a.quien), valor: monto(a.valor) }))
+    }))
   };
 }
 
@@ -57,4 +71,4 @@ function eventos(S, desde, hasta) {
   return ev.filter(e => e.fecha && e.fecha >= desde && e.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
-if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, normalizar, mesversarioEn, celdas, eventos };
+if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, normalizar, dinero, pesos, resumen, mesversarioEn, celdas, eventos };

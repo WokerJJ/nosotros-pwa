@@ -43,3 +43,28 @@ test('eventos junta fechas, planes y mesversarios del rango, en orden', () => {
   assert.deepStrictEqual(L.eventos(S, '2030-03-01', '2030-04-30').map(e => [e.fecha, e.tipo]),
     [['2030-03-05', 'fecha'], ['2030-04-02', 'plan'], ['2030-04-05', 'mes']]);
 });
+
+test('dinero interpreta lo que se escribe en pesos', () => {
+  assert.strictEqual(L.dinero('$ 1.500.000'), 1500000);
+  assert.strictEqual(L.dinero('abc'), 0);
+});
+
+test('resumen calcula total, ahorrado, faltante y porcentaje', () => {
+  const r = L.resumen({ gastos: [{ valor: 300000 }, { valor: 100000 }], aportes: [{ valor: 100000 }] });
+  assert.deepStrictEqual(r, { total: 400000, ahorrado: 100000, falta: 300000, pct: 25 });
+  assert.strictEqual(L.resumen({ gastos: [], aportes: [{ valor: 5 }] }).pct, 0);
+  assert.strictEqual(L.resumen({ gastos: [{ valor: 10 }], aportes: [{ valor: 50 }] }).pct, 100);
+});
+
+test('normalizar acepta copias antiguas y deja las notas como privadas', () => {
+  const r = L.normalizar({ ...base(), notas: [{ id: 'n', t: 'x' }] });
+  assert.deepStrictEqual(r.presupuestos, []);
+  assert.strictEqual(r.notas[0].vis, 'Privada');
+});
+
+test('normalizar limpia presupuestos', () => {
+  const r = L.normalizar({ ...base(), presupuestos: [{ id: 'a b', t: 'Playa', gastos: [{ t: 'Bus', valor: -5 }], aportes: [{ quien: 'W', valor: '20' }] }] });
+  assert.match(r.presupuestos[0].id, /^[\w-]+$/);
+  assert.strictEqual(r.presupuestos[0].gastos[0].valor, 0);
+  assert.strictEqual(r.presupuestos[0].aportes[0].valor, 0);
+});
