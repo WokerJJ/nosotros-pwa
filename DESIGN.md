@@ -118,7 +118,6 @@ Objetivos ≥ 44 px, `lang="es"`, etiquetas en los inputs, foco visible (contorn
 
 ## 11. Pendientes
 - Sincronización entre los dos (etapa 3).
-- Recuerdos: rejilla de fotos de 3 columnas.
 - Mapa (Leaflet + OpenStreetMap) con pines morados.
 
 ## 12. Cómo cambiar el diseño
