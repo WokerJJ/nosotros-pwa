@@ -227,6 +227,12 @@ function pedirNombres() {
   });
 }
 
+// Otra pestaña guardó: se recarga para no pisar sus cambios con un estado viejo.
+addEventListener('storage', e => {
+  if (e.key !== KEY && e.key !== null) return;
+  $('dlg').close(); S = load(); render();
+});
+
 // --- self-check de la lógica de fechas (solo avisa en consola) ---
 console.assert(cuando(0) === 'hoy' && cuando(1) === 'en 1 día' && cuando(-2) === 'hace 2 días', 'cuando()');
 console.assert(nextMonthly('2000-01-31') !== null, 'nextMonthly()');

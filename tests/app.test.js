@@ -152,3 +152,13 @@ test('importar muestra los conteos, respalda antes y solo cambia si se pudo guar
   a.ir('zona'); a.pulsar({}, 'resp');
   assert.strictEqual(JSON.parse(a.descargas[0]).nombre, 'Ana');
 });
+
+test('un cambio desde otra pestaña recarga, cierra el diálogo y redibuja', () => {
+  const a = enDetalle();
+  a.pulsar({ n: 'gastos' });
+  a.almacen['nosotros.v1'] = JSON.stringify({ ...datos(), nombre: 'Nuevo' });
+  a.oyentes.storage?.({ key: 'nosotros.v1' });
+  assert.strictEqual(a.$('dlg').open, false);
+  assert.strictEqual(a.estado().nombre, 'Nuevo');
+  assert.match(a.$('h1').textContent, /Nuevo/);
+});
