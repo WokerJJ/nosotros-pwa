@@ -65,7 +65,7 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 - **Categorías:** ver §10a (reemplazan a los chips).
 - **Tarjeta (`.it`):** `--sf`, borde `--bd`; el texto es un `<button>` que abre la edición.
 - **Corazón-casilla:** checkbox de 44×44 que muestra ♡ lila; marcado, ♥ rosa. Hecho = tachado + ♥ (no depende solo del color).
-- **Contador de veces:** en los planes que se repiten reemplaza a la casilla: 44×44, ♡/♥ de 28 px como ella y distintivo morado con el total (o "+"). Al sumar, latido y "♥ +1" (solo sin movimiento reducido). En el detalle, "Las veces" y "Quitar la última" como terciaria.
+- **Contador de veces:** en los planes que se repiten reemplaza a la casilla: 44×44, ♡/♥ de 28 px como ella y distintivo morado con el total (o "+"). Al sumar, latido y "♥ +1" (solo sin movimiento reducido). En el detalle, "Las veces" y "Quitar la última" como terciaria. Una vez quitada no vuelve al sincronizar, y apagar y volver a activar "¿Se repite?" conserva las veces.
 - **Calendario:** cabecera `‹ mes año ›`; semana desde lunes; celdas de 44 px de alto como mínimo. Hoy = borde rosa; seleccionado = relleno morado. Marcas bajo el número: ♥ mesversario (rosa), ● fecha (lila), ◆ plan (texto). La forma distingue el tipo y hay leyenda. Debajo: lista del día y, en el mes actual, "Desde hoy"; en otro mes, lo de ese mes.
 - **Frasco (presupuesto):** frasco de 56×72 con tapa, se llena de abajo arriba (degradado rosa→morado) según ahorrado/total, con el porcentaje. Tarjeta: nombre, tipo, "ahorrado de total" y cuánto falta. Con aportes y sin gastos muestra lo ahorrado.
 - **Detalle de presupuesto:** frasco, lista de gastos previstos, lista de aportes (quién y cuánto) y botón "+ Gasto"; los aportes se agregan con el botón +.
@@ -77,8 +77,9 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 - **Botón +:** 56 px, abajo a la derecha; su acción depende de la pestaña; dentro de un presupuesto agrega un aporte.
 - **Navegación:** Planes · Calendario · Música · Ahorros · Mi zona, con iconos de `iconos.js`. Activa = rosa y 600. "Ahorros" es el nombre corto de presupuestos.
 - **Diálogos:** `<dialog>` nativo; Guardar / Cancelar / Borrar. Un dato no válido deja el diálogo abierto con el motivo en `--del` encima de los botones.
-- **Sincronización (Mi zona):** "Conectar" (principal) o "Sincronizar" (principal) y "Desconectar"; debajo, una línea de estado (`role="status"`) que dice si todo subió, cuántos elementos quedaron fuera o si hay que repetir. Desconectar pide confirmación y no borra datos.
+- **Sincronización (Mi zona):** "Conectar" (principal) o "Sincronizar" (principal) y "Desconectar"; debajo, una línea de estado (`role="status"`) que dice si todo subió, cuántos elementos quedaron fuera, cuántas fotos quedan para la próxima o si hay que repetir. Desconectar pide confirmación y no borra datos.
 - **Avisos de compartir:** al pasar una nota de compartida a privada se avisa que se quitará del celular de la pareja, pero que pudo verla. Si la cuenta quedó unida a una pareja distinta, se pide confirmación antes de subir; si se rechaza, no se sube nada y se desconecta.
+- **Fotos de un plan:** rejilla con "Agregar"; tocar una la abre con "Cerrar" y "Borrar foto" (pide confirmación; con sesión avisa que también se borra en el celular de la pareja). Con fotos, debajo aparece "Enviar a Drive", que abre el menú de compartir del celular o, si no existe, las descarga.
 - **Etiqueta de visibilidad:** candado + "Privada" (borde `--bd`) o corazón + "Compartida" (borde rosa).
 - **Nota informativa (`.note`)** y **estado vacío** amable, nunca pantalla en blanco.
 
@@ -95,7 +96,7 @@ Objetivos ≥ 44 px, `lang="es"`, etiquetas en los inputs, foco visible (contorn
 - **Iconos:** Phosphor (MIT) en estilo *duotone*, copiados como SVG en `iconos.js` (solo los usados). Toman el color del texto. Reemplazan los emojis de la interfaz (D13).
 - **Categorías como constelaciones:** rejilla de 2 columnas. Cada tarjeta: icono, nombre, "hechos/total" y barra fina. Tocarla abre sus planes; "‹ Categorías" vuelve.
 - **Detalle del plan:** corazón, título, notas, "Lo hicimos el 3 de marzo de 2027", rejilla de fotos (3 columnas, radio 12) y canciones. Botón "Editar".
-- **Fotos:** se reducen a 1280 px y se guardan en IndexedDB; van incluidas en la copia exportada.
+- **Fotos:** se reducen a 1280 px y se guardan en IndexedDB; van incluidas en la copia exportada. Con sesión se comparten con la pareja (D19).
 - **Música (pestaña):** listas propias. Cada canción es un enlace de Spotify o YouTube / YouTube Music (necesita internet, reproductor oficial incrustado) o un audio del celular (funciona sin internet y pasa solo a la siguiente).
 - **Reproductor:** fijo sobre la navegación, no se detiene al cambiar de pestaña. El botón + sigue visible y se sube por encima según la altura del reproductor. Nada de Spotify o YouTube se carga hasta tocar reproducir. Los audios no van en la copia exportada.
 - **Calendario:** en el mes actual se muestra "Desde hoy"; en otro mes, lo de ese mes. Las fechas de otro año muestran el año. Un plan hecho aparece el día en que se hizo.
@@ -127,11 +128,11 @@ Objetivos ≥ 44 px, `lang="es"`, etiquetas en los inputs, foco visible (contorn
 | D19 | Las fotos se comparten por un depósito privado de Supabase; a Drive se envían con el menú de compartir | La API de Drive pide permisos amplios o no ve lo que subió la otra persona |
 | D18 | Los planes que se repiten guardan cada vez (fecha e id), no un número | Permite deshacer, ver cuándo fue y juntar lo que sumen los dos celulares |
 | D16 | Sincronización con `fetch` y comparación de tres versiones, sin `supabase-js` ni cola | Pocas llamadas no justifican una dependencia; lo pendiente se deduce comparando con lo último sincronizado |
-| D17 | Ante borrar contra editar se conserva; un borrado de la pareja nunca se lleva fotos ni audios | Perder un recuerdo cuesta más que volver a borrarlo |
+| D17 | Ante borrar contra editar se conserva; si la pareja borra un plan o una lista, este celular conserva sus fotos y audios. Borrar una foto suelta sí la borra en los dos | Perder un recuerdo cuesta más que volver a borrarlo |
 | D14 | Fotos y audios en IndexedDB; canciones en línea solo por enlace | `localStorage` no alcanza; no se descarga contenido de Spotify ni YouTube |
 
 ## 11. Pendientes
-- Sincronización: fotos y cambios en vivo.
+- Sincronización: cambios en vivo.
 - Marcar a la vista los planes y listas que quedaron solo en este celular.
 - Mapa (Leaflet + OpenStreetMap) con pines morados.
 

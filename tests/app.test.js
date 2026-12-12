@@ -840,29 +840,6 @@ test('al sincronizar sube las fotos que faltan allá y baja las que faltan aquí
   await esperar(); await esperar();
   assert.deepStrictEqual(llamadas.sort(), ['GET authenticated/fotos/pa/suya.jpg', 'POST fotos/pa/mia.jpg']);
   assert.deepStrictEqual(a.archivos.get('suya'), { data: 'de-ella' });
-  assert.deepStrictEqual(a.estado().planes[0].fotos.sort(), ['mia', 'suya']);
-});
-
-test('al sincronizar sube las fotos que faltan allá y baja las que faltan aquí', async () => {
-  const llamadas = [], json = v => ({ ok: true, status: 200, text: async () => v === undefined ? '' : JSON.stringify(v) });
-  const fetch = async (url, o = {}) => {
-    if (url.includes('grant_type=password')) return json({ access_token: 't', refresh_token: 'r', expires_in: 3600, user: { id: 'u', email: 'a@prueba.test' } });
-    if (url.includes('/miembros')) return json([{ pareja_id: 'pa' }]);
-    if (url.includes('/storage/')) {
-      llamadas.push(`${o.method || 'GET'} ${url.split('/object/')[1]}`);
-      return o.method === 'POST' ? json({}) : { ok: true, status: 200, blob: async () => ({ data: 'de-ella' }) };
-    }
-    if (o.body) return json(JSON.parse(o.body).map(f => ({ id: f.id })));
-    return json([{ id: 'suya', tipo: 'foto', padre_id: 'p', datos: {}, borrado: false, version: 1 }]);
-  };
-  const d = datos();
-  d.planes = [{ id: 'p', cat: 'C', t: 'X', done: false, fecha: '', notas: '', hecho: '', fotos: ['mia'], canciones: [] }];
-  const a = montar({ datos: d, globales: { fetch, TextEncoder } });
-  a.archivos.set('mia', { data: 'mi-foto' });
-  a.ir('zona'); a.pulsar({}, 'entrar'); a.enviar({ correo: 'a@prueba.test', clave: 'solo-de-prueba' });
-  await esperar(); await esperar();
-  assert.deepStrictEqual(llamadas.sort(), ['GET authenticated/fotos/pa/suya.jpg', 'POST fotos/pa/mia.jpg']);
-  assert.deepStrictEqual(a.archivos.get('suya'), { data: 'de-ella' });
   assert.deepStrictEqual([...a.estado().planes[0].fotos].sort(), ['mia', 'suya']);
 });
 
@@ -1022,4 +999,45 @@ test('una foto que se quitó mientras bajaba no se guarda', async () => {
   soltar(); await esperar();
   assert.ok(!a.archivos.has('suya'));
   assert.deepStrictEqual(JSON.parse(a.almacen['nosotros.fotos']).ids, []);
+});
+
+test('borrar una foto desde el visor la quita del plan, del celular y del depósito', async () => {
+  const srv = servidorFalso(), a = await conFotoSubida(srv);
+  a.pulsar({ plan: 'p' });
+  a.pulsar({ foto: 'f1' });
+  a.$('dlg').querySelector('#quitar').onclick();
+  assert.match(a.mensajes.join(), /También se borra en el celular de tu pareja/);
+  await sincronizarYa(a);
+  assert.deepStrictEqual(a.estado().planes[0].fotos, []);
+  assert.ok(!a.archivos.has('f1') && !srv.deposito.has(enDeposito('f1')));
+});
+
+test('una foto que ya está en el depósito (409) cuenta como subida', async () => {
+  const dentroDe400 = { ok: false, status: 400, text: async () => '{"statusCode":"409","error":"Duplicate"}' };
+  for (const respuesta of [null, dentroDe400]) {
+    const srv = servidorFalso(), original = srv.fetch;
+    srv.deposito.set(enDeposito('f1'), { data: foto });
+    if (respuesta) srv.fetch = async (url, o = {}) => url.includes('/storage/') && o.method === 'POST' ? respuesta : original(url, o);
+    const a = montar({ datos: conFotos(['f1']), globales: { fetch: (...x) => srv.fetch(...x) } });
+    a.archivos.set('f1', { data: foto });
+    a.almacen['nosotros.sesion'] = sesionDe();
+    await sincronizarYa(a);
+    assert.deepStrictEqual(JSON.parse(a.almacen['nosotros.fotos']).ids, ['f1']);
+    assert.match(a.$('app').innerHTML, /Sincronizado a las/);
+  }
+});
+
+test('enviar fotos abre el menú de compartir; si se cancela no descarga y sin menú descarga', async () => {
+  const cancelar = Object.assign(new Error('cancelado'), { name: 'AbortError' });
+  for (const caso of ['compartir', 'cancelar', 'sin menú']) {
+    const compartidos = [], bajadas = [];
+    const navigator = caso === 'sin menú' ? {} : { canShare: () => true, share: async x => { if (caso === 'cancelar') throw cancelar; compartidos.push(x); } };
+    const a = montar({ datos: conFotos(['f1', 'f2']), navigator, globales: { File: class { constructor(partes, nombre) { this.name = nombre; } } } });
+    a.ctx.document.createElement = () => ({ click() { bajadas.push(this.download); } });
+    a.archivos.set('f1', { data: foto }); a.archivos.set('f2', { data: foto });
+    await a.ver('enviarFotos(S.planes[0])');
+    const nombres = ['Cena 1.jpg', 'Cena 2.jpg'];
+    assert.deepStrictEqual(compartidos.flatMap(x => x.files.map(f => f.name)), caso === 'compartir' ? nombres : [], caso);
+    assert.deepStrictEqual(bajadas, caso === 'sin menú' ? nombres : [], caso);
+  }
 });
