@@ -615,3 +615,31 @@ test('desconectar mientras sube no escribe la base ni manda más lotes', async (
   assert.strictEqual(a.almacen['nosotros.base'], antes);
   assert.strictEqual(subidas(srv).length, 1);
 });
+
+const respaldos = a => Object.keys(a.almacen).filter(k => k.startsWith('nosotros.v1.respaldo.')).map(k => JSON.parse(a.almacen[k]));
+
+test('antes de la primera unión se aparta un respaldo, y solo entonces', async () => {
+  const srv = servidorFalso();
+  srv.filas.set('q', { id: 'q', tipo: 'plan', padre_id: null, borrado: false, version: 1, datos: { cat: 'x', t: 'Remoto' } });
+  const a = await conectado(srv);
+  assert.deepStrictEqual(respaldos(a).map(r => r.planes.map(p => p.id)), [['p']]);
+  await sincronizarYa(a);
+  assert.strictEqual(respaldos(a).length, 1);
+});
+
+test('si no se puede guardar el respaldo, la primera unión no cambia ni sube nada', async () => {
+  const srv = servidorFalso(), almacen = { 'nosotros.sesion': sesionDe() };
+  const a = montar({ datos: conPlan(), almacen, globales: { fetch: srv.fetch } });
+  a.lleno = true;
+  await esperar();
+  assert.strictEqual(subidas(srv).length, 0);
+  assert.ok(!('nosotros.base' in a.almacen));
+});
+
+test('si la primera subida falla, el reintento no repite el respaldo', async () => {
+  const srv = servidorFalso();
+  srv.falla = fallaSubida;
+  const a = await conectado(srv);
+  await sincronizarYa(a);
+  assert.strictEqual(respaldos(a).length, 1);
+});

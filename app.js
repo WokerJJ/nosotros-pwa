@@ -287,7 +287,8 @@ async function ponerAlDia() {
   if (enCurso || danado || !sesion()) return;
   enCurso = true; avisar('Sincronizando…');
   try {
-    const r = await sincronizar(() => $('dlg').open ? null : S, (nuevo, sobran) => {
+    const r = await sincronizar(() => $('dlg').open ? null : S, (nuevo, sobran, primera) => {
+      if (primera) apartar(RESPALDO, JSON.stringify(S)); // si no cabe, no se une nada
       S = normalizar(nuevo); save(); sobran.forEach(id => borrarArchivo(id).catch(() => {})); render();
     });
     avisar(!r ? '' : r.grandes ? `Sincronizado, salvo ${r.grandes} elemento(s) con demasiado texto.` : `Sincronizado a las ${new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}.`);

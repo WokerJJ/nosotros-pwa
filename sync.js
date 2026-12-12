@@ -201,7 +201,7 @@ async function sincronizar(local, aplicarUnion) {
   // La base solo vale para el mismo usuario y la misma pareja.
   const mia = guardada && (guardada.restaurar || (guardada.usuario === usuario && (guardada.pareja ?? mio.pareja_id) === mio.pareja_id));
   const r = unir(S, mia ? guardada.ids : {}, remotas), { previa } = r;
-  aplicarUnion(r.S, r.sobran);
+  aplicarUnion(r.S, r.sobran, !(mia && guardada.usuario)); // true: primera unión con esta pareja
   // El servidor rechaza filas enormes: se dejan en este celular en vez de frenar todo.
   const grandes = r.subir.filter(f => JSON.stringify(f.datos).length > 12000);
   const omitidos = new Set(grandes.map(f => f.id));
