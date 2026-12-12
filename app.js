@@ -98,6 +98,9 @@ function render() {
   $('dias').textContent = hay ? `${n} día${n === 1 ? '' : 's'}` : '';
   $('sub').textContent = hay ? `desde nuestra primera salida · mesversario ${cuando(proximoMesversario(ini.fecha, hoyISO()) ?? 0)}` : '';
   const aviso = danado ? `<div class="note" role="alert">⚠️ No pudimos leer tus datos guardados. Apartamos una copia sin cambios: descárgala antes de seguir.<div class="row">${botonRoto}</div></div>` : '';
+  // Lo abierto pudo borrarse (aquí o en otra pestaña).
+  if (!S.planes.some(p => p.id === planAbierto)) planAbierto = null;
+  if (!S.listas.some(l => l.id === listaAbierta)) listaAbierta = null;
   $('fab').hidden = (tab === 'planes' && !!planAbierto) || (tab === 'musica' && !!listaAbierta);
   $('fab').setAttribute('aria-label', tab === 'presu' && S.presupuestos.some(p => p.id === abierto) ? 'Agregar aporte' : 'Agregar');
   $('app').innerHTML = aviso + { planes: vPlanes, fechas: vFechas, presu: vPresu, zona: vZona, musica: vMusica }[tab]();

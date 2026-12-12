@@ -273,3 +273,20 @@ test('un doble toque en reproducir deja un solo audio', async () => {
   await esperar();
   assert.strictEqual(a.$('player').hijosDOM.length, 1);
 });
+
+test('borrar el plan abierto vuelve a la lista y muestra el botón +', () => {
+  const a = montar({ datos: { ...datos(), planes: [{ id: 'p', t: 'Cena', cat: 'x' }] } });
+  a.pulsar({ plan: 'p' });
+  a.pulsar({ e: 'p', k: 'planes' });
+  a.$('dlg').querySelector('#del').onclick();
+  assert.strictEqual(a.ver('planAbierto'), null);
+  assert.strictEqual(a.$('fab').hidden, false);
+});
+
+test('si la lista abierta desaparece, se limpia y vuelve el botón +', () => {
+  const a = enLista(montar({ datos: conLista() }));
+  a.almacen['nosotros.v1'] = JSON.stringify(datos());
+  a.oyentes.storage({ key: 'nosotros.v1' });
+  assert.strictEqual(a.ver('listaAbierta'), null);
+  assert.strictEqual(a.$('fab').hidden, false);
+});
