@@ -85,7 +85,7 @@ function vPlanes() {
   for (const c of show) {
     const ps = S.planes.filter(p => p.cat === c);
     if (!ps.length) continue; any = true;
-    h += `<h2>${(CATS[c] || ['📌'])[0]} ${esc(c)}</h2>` + ps.map(p => `<div class="it${p.done ? ' done' : ''}"><input type="checkbox" class="corazon" aria-label="Hecho: ${esc(p.t)}" data-c="${p.id}"${p.done ? ' checked' : ''}><button class="t" data-e="${p.id}"><b>${esc(p.t)}</b>${p.fecha ? `<small>📅 ${esc(p.fecha)}</small>` : ''}${p.notas ? `<small>${esc(p.notas)}</small>` : ''}</button></div>`).join('');
+    h += `<h2>${(CATS[c] || ['📌'])[0]} ${esc(c)}</h2>` + ps.map(p => `<div class="it${p.done ? ' done' : ''}"><input type="checkbox" class="corazon" aria-label="Hecho: ${esc(p.t)}" data-c="${p.id}"${p.done ? ' checked' : ''}><button class="t" data-e="${p.id}"><b>${esc(p.t)}</b>${p.fecha ? `<small>📅 ${legible(p.fecha)} · ${cuando(diff(p.fecha))}</small>` : ''}${p.notas ? `<small>${esc(p.notas)}</small>` : ''}</button></div>`).join('');
   }
   return h + (any ? '' : '<div class="empty">Sin planes aquí. Toca + para agregar.</div>');
 }
