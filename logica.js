@@ -38,6 +38,20 @@ function ponerInicio(S, fecha) {
 
 const conteos = S => `planes ${S.planes.length} · fechas ${S.fechas.length} · notas ${S.notas.length} · presupuestos ${S.presupuestos.length}`;
 
+// "hoy" y las fechas van en ISO (AAAA-MM-DD).
+const diff = (s, hoy) => Math.round((parse(s) - parse(hoy)) / 864e5);
+const cuando = n => n === 0 ? 'hoy' : n > 0 ? `en ${n} día${n === 1 ? '' : 's'}` : `hace ${-n} día${n === -1 ? '' : 's'}`;
+// Días hasta el próximo mesversario (0 si es hoy). Con un inicio futuro cuenta desde el inicio.
+function proximoMesversario(inicio, hoy) {
+  const desde = parse(inicio > hoy ? inicio : hoy);
+  for (let i = 0; i < 3; i++) {
+    const c = new Date(desde.getFullYear(), desde.getMonth() + i, 1), x = mesversarioEn(inicio, c.getFullYear(), c.getMonth());
+    if (x && x.fecha >= hoy) return diff(x.fecha, hoy);
+  }
+  return null;
+}
+const resumenTxt = r => r.total ? `${pesos(r.ahorrado)} de ${pesos(r.total)} · ${r.falta ? 'faltan ' + pesos(r.falta) : '¡completo! 💞'}` : 'Agrega los gastos para saber la meta';
+
 function resumen(p) {
   const suma = a => a.reduce((s, x) => s + x.valor, 0), total = suma(p.gastos), ahorrado = suma(p.aportes);
   return { total, ahorrado, falta: Math.max(0, total - ahorrado), pct: total ? Math.min(100, Math.floor(ahorrado / total * 100)) : 0 };
@@ -96,4 +110,4 @@ function eventos(S, desde, hasta) {
   return ev.filter(e => e.fecha && e.fecha >= desde && e.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
-if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, fechaValida, FECHA_MIN, FECHA_MAX, normalizar, dinero, pesos, resumen, aportantes, ponerInicio, conteos, mesversarioEn, celdas, eventos };
+if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, fechaValida, FECHA_MIN, FECHA_MAX, normalizar, dinero, pesos, resumen, aportantes, ponerInicio, conteos, diff, cuando, proximoMesversario, resumenTxt, mesversarioEn, celdas, eventos };

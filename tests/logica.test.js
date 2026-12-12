@@ -83,3 +83,22 @@ test('aportantes son siempre dos y distintos', () => {
   const casos = [[{}, ['Yo', 'Mi pareja']], [{ nombre: 'Ana', pareja: 'Beto' }, ['Ana', 'Beto']], [{ nombre: 'Ana', pareja: ' ANA ' }, ['Ana', 'Mi pareja']], [{ pareja: 'yo' }, ['Yo', 'Mi pareja']], [{ nombre: 'mi pareja' }, ['mi pareja', 'Yo']]];
   for (const [S, esperado] of casos) assert.deepStrictEqual(L.aportantes(S), esperado, JSON.stringify(S));
 });
+
+test('diff y cuando cuentan días respecto a hoy', () => {
+  assert.strictEqual(L.diff('2030-03-01', '2030-02-28'), 1);
+  assert.strictEqual(L.diff('2030-03-10', '2030-03-10'), 0);
+  assert.deepStrictEqual([0, 1, 2, -1, -2].map(L.cuando), ['hoy', 'en 1 día', 'en 2 días', 'hace 1 día', 'hace 2 días']);
+});
+
+test('proximoMesversario: fin de mes, mismo día e inicio futuro', () => {
+  assert.strictEqual(L.proximoMesversario('2030-01-31', '2030-02-01'), 27);
+  assert.strictEqual(L.proximoMesversario('2030-01-09', '2030-03-09'), 0);
+  assert.strictEqual(L.proximoMesversario('2030-03-09', '2030-03-09'), 31);
+  assert.strictEqual(L.proximoMesversario('2032-03-09', '2030-03-09'), L.diff('2032-04-09', '2030-03-09'));
+});
+
+test('resumenTxt describe lo ahorrado y lo que falta', () => {
+  assert.strictEqual(L.resumenTxt({ total: 0, ahorrado: 0, falta: 0 }), 'Agrega los gastos para saber la meta');
+  assert.strictEqual(L.resumenTxt({ total: 3000, ahorrado: 1000, falta: 2000 }), '$ 1.000 de $ 3.000 · faltan $ 2.000');
+  assert.strictEqual(L.resumenTxt({ total: 3000, ahorrado: 3000, falta: 0 }), '$ 3.000 de $ 3.000 · ¡completo! 💞');
+});

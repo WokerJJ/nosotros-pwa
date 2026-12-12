@@ -48,17 +48,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // --- fechas ---
-const today = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
-const diff = s => Math.round((parse(s) - today()) / 864e5);
-const cuando = n => n === 0 ? 'hoy' : n > 0 ? `en ${n} día${n === 1 ? '' : 's'}` : `hace ${-n} día${n === -1 ? '' : 's'}`;
-function nextMonthly(s) { // días hasta el próximo mesversario
-  const t = today();
-  for (let i = 0; i < 14; i++) {
-    const c = new Date(t.getFullYear(), t.getMonth() + i, 1), x = mesversarioEn(s, c.getFullYear(), c.getMonth());
-    if (x && x.fecha >= iso(t)) return diff(x.fecha);
-  }
-  return null;
-}
+const hoyISO = () => iso(new Date());
 
 // --- diálogo genérico: campos [{k,label,type,opts}] ---
 function form(title, fields, v, onSave, onDel) {
@@ -89,9 +79,9 @@ function render() {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
   $('h1').textContent = S.nombre ? `Hola, ${S.nombre} 💜` : 'Nosotros 💜';
   const ini = S.fechas.find(f => f.id === 'inicio');
-  const hay = ini && ini.fecha, n = hay ? Math.max(0, -diff(ini.fecha)) : 0;
+  const hay = ini && ini.fecha, n = hay ? Math.max(0, -diff(ini.fecha, hoyISO())) : 0;
   $('dias').textContent = hay ? `${n} día${n === 1 ? '' : 's'}` : '';
-  $('sub').textContent = hay ? `desde nuestra primera salida · mesversario ${cuando(nextMonthly(ini.fecha) ?? 0)}` : '';
+  $('sub').textContent = hay ? `desde nuestra primera salida · mesversario ${cuando(proximoMesversario(ini.fecha, hoyISO()) ?? 0)}` : '';
   const aviso = danado ? `<div class="note" role="alert">⚠️ No pudimos leer tus datos guardados. Apartamos una copia sin cambios: descárgala antes de seguir.<div class="row">${botonRoto}</div></div>` : '';
   $('app').innerHTML = aviso + { planes: vPlanes, fechas: vFechas, presu: vPresu, zona: vZona }[tab]();
 }
@@ -106,7 +96,7 @@ function vPlanes() {
   for (const c of show) {
     const ps = S.planes.filter(p => p.cat === c);
     if (!ps.length) continue; any = true;
-    h += `<h2>${(CATS[c] || ['📌'])[0]} ${esc(c)}</h2>` + ps.map(p => `<div class="it${p.done ? ' done' : ''}"><input type="checkbox" class="corazon" aria-label="Hecho: ${esc(p.t)}" data-c="${p.id}"${p.done ? ' checked' : ''}><button class="t" data-e="${p.id}"><b>${esc(p.t)}</b>${p.fecha ? `<small>📅 ${legible(p.fecha)} · ${cuando(diff(p.fecha))}</small>` : ''}${p.notas ? `<small>${esc(p.notas)}</small>` : ''}</button></div>`).join('');
+    h += `<h2>${(CATS[c] || ['📌'])[0]} ${esc(c)}</h2>` + ps.map(p => `<div class="it${p.done ? ' done' : ''}"><input type="checkbox" class="corazon" aria-label="Hecho: ${esc(p.t)}" data-c="${p.id}"${p.done ? ' checked' : ''}><button class="t" data-e="${p.id}"><b>${esc(p.t)}</b>${p.fecha ? `<small>📅 ${legible(p.fecha)} · ${cuando(diff(p.fecha, hoyISO()))}</small>` : ''}${p.notas ? `<small>${esc(p.notas)}</small>` : ''}</button></div>`).join('');
   }
   return h + (any ? '' : '<div class="empty">Sin planes aquí. Toca + para agregar.</div>');
 }
@@ -114,11 +104,11 @@ const MARCAS = { mes: ['♥', 'Mesversario'], fecha: ['●', 'Fecha'], plan: ['�
 const legible = (f, o = { day: 'numeric', month: 'short' }) => parse(f).toLocaleDateString('es-CO', o);
 function evento(e) {
   const marca = `<span class="m ${e.tipo}" aria-label="${MARCAS[e.tipo][1]}">${MARCAS[e.tipo][0]}</span>`;
-  const txt = `<b>${esc(e.t)}</b><small>${e.fecha ? `${legible(e.fecha)} · ${cuando(diff(e.fecha))}` : 'sin fecha'}</small>`;
+  const txt = `<b>${esc(e.t)}</b><small>${e.fecha ? `${legible(e.fecha)} · ${cuando(diff(e.fecha, hoyISO()))}` : 'sin fecha'}</small>`;
   return `<div class="it">${marca}${e.tipo === 'mes' ? `<div class="t">${txt}</div>` : `<button class="t" data-e="${e.id}" data-k="${e.tipo === 'plan' ? 'planes' : 'fechas'}">${txt}</button>`}</div>`;
 }
 function vFechas() {
-  const y = mes.getFullYear(), m = mes.getMonth(), cs = celdas(y, m), dias = cs.filter(Boolean), hoy = iso(today());
+  const y = mes.getFullYear(), m = mes.getMonth(), cs = celdas(y, m), dias = cs.filter(Boolean), hoy = hoyISO();
   const delMes = eventos(S, dias[0], dias[dias.length - 1]);
   const titulo = mes.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
   let h = `<div class="cal-top"><button class="btn" data-m="-1" aria-label="Mes anterior">‹</button><h2>${titulo}</h2><button class="btn" data-m="1" aria-label="Mes siguiente">›</button></div>`;
@@ -131,7 +121,7 @@ function vFechas() {
   h += `<p class="leyenda">` + Object.entries(MARCAS).map(([k, [c, n]]) => `<span><span class="m ${k}">${c}</span> ${n}</span>`).join('') + `</p>`;
   const delDia = delMes.filter(e => e.fecha === sel);
   if (sel) h += `<h2>${legible(sel, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>` + (delDia.length ? delDia.map(evento).join('') : '<div class="empty">Día libre. Toca + para planear algo.</div>');
-  const lim = today(); lim.setDate(lim.getDate() + 60);
+  const lim = parse(hoy); lim.setDate(lim.getDate() + 60);
   const prox = eventos(S, hoy, iso(lim));
   h += `<h2>Lo que viene</h2>` + (prox.length ? prox.map(evento).join('') : '<div class="empty">Nada en los próximos 60 días.</div>');
   const sin = S.fechas.filter(f => !f.fecha);
@@ -139,7 +129,6 @@ function vFechas() {
 }
 const TIPOS = ['Viaje', 'Cita', 'Detalle', 'Otro'];
 const frasco = pct => `<span class="frasco" role="img" aria-label="${pct}% ahorrado"><i style="height:${pct}%"></i><b>${pct}%</b></span>`;
-const resumenTxt = r => r.total ? `${pesos(r.ahorrado)} de ${pesos(r.total)} · ${r.falta ? 'faltan ' + pesos(r.falta) : '¡completo! 💞'}` : 'Agrega los gastos para saber la meta';
 function vPresu() {
   const p = S.presupuestos.find(x => x.id === abierto);
   if (!p) return `<div class="note">🫙 Hagan cuentas juntos para un viaje o un plan. Es un registro en este celular: la app no mueve dinero.</div>` +
@@ -232,10 +221,6 @@ addEventListener('storage', e => {
   if (e.key !== KEY && e.key !== null) return;
   $('dlg').close(); S = load(); render();
 });
-
-// --- self-check de la lógica de fechas (solo avisa en consola) ---
-console.assert(cuando(0) === 'hoy' && cuando(1) === 'en 1 día' && cuando(-2) === 'hace 2 días', 'cuando()');
-console.assert(nextMonthly('2000-01-31') !== null, 'nextMonthly()');
 
 render();
 if (!danado && (!S.nombre || !S.pareja)) pedirNombres();
