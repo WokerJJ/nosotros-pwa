@@ -242,20 +242,23 @@ async function subirLote(token, lote, cortada) {
 }
 
 // --- fotos ---
-const SUBIDAS = 'nosotros.fotos'; // ids cuyo archivo ya está en el depósito de esta pareja
+const SUBIDAS = 'nosotros.fotos'; // ids vigentes cuyo archivo ya está en el depósito de esta pareja
 const subidasDe = pareja => { try { const g = JSON.parse(localStorage.getItem(SUBIDAS)); return new Set(g.pareja === pareja ? g.ids : []); } catch (e) { return new Set(); } };
 const deposito = (token, ruta, opciones = {}) => fetch(`${SUPABASE}/storage/v1/object/${ruta}`, { ...opciones, headers: { apikey: CLAVE_PUBLICA, Authorization: `Bearer ${token}`, ...opciones.headers } });
 
 // Sube las fotos que faltan allá, baja las que faltan aquí y borra las que se quitaron aquí.
 // Una foto que falla no frena las demás: se intenta en la próxima sincronización.
-async function moverFotos(token, pareja, S, borradas, cortada) {
+// `muertas`: llegaron borradas; su archivo ya no cuenta como subido, por si la foto revive.
+async function moverFotos(token, pareja, S, muertas, borradas, cortada) {
+  const vigentes = S.planes.filter(p => !p.soloAqui).flatMap(p => p.fotos);
   const subidas = subidasDe(pareja), ruta = id => `fotos/${pareja}/${id}.jpg`;
   let bajadas = 0, pendientes = 0;
   for (const id of borradas) {
     try { await deposito(token, ruta(id), { method: 'DELETE' }); } catch (e) { /* queda huérfana, sin fila que la use */ }
     subidas.delete(id);
   }
-  for (const id of S.planes.filter(p => !p.soloAqui).flatMap(p => p.fotos)) {
+  muertas.forEach(id => subidas.delete(id));
+  for (const id of vigentes) {
     if (cortada()) break;
     try {
       const aqui = await leerArchivo(id);
@@ -272,7 +275,7 @@ async function moverFotos(token, pareja, S, borradas, cortada) {
       }
     } catch (e) { pendientes++; }
   }
-  if (!cortada()) localStorage.setItem(SUBIDAS, JSON.stringify({ pareja, ids: [...subidas] }));
+  if (!cortada()) localStorage.setItem(SUBIDAS, JSON.stringify({ pareja, ids: vigentes.filter(id => subidas.has(id)) }));
   return { bajadas, pendientes };
 }
 
@@ -331,7 +334,8 @@ async function sincronizar(local, aplicarUnion, confirmarPareja) {
       anotar();
     }
   }
-  const fotos = await moverFotos(token, mio.pareja_id, r.S, borradas, cortada);
+  const muertas = remotas.filter(f => f.tipo === 'foto' && f.borrado).map(f => f.id);
+  const fotos = await moverFotos(token, mio.pareja_id, r.S, muertas, borradas, cortada);
   if (cortada()) return null;
   return { subidas, atrasadas, omitidas: grandes.length + rechazadas.size, fotosBajadas: fotos.bajadas, fotosPendientes: fotos.pendientes };
 }

@@ -462,10 +462,11 @@ test('conectar desde Mi zona sube lo compartido y deja fuera las notas privadas'
 
 // Supabase de mentira: sesión, pareja y la tabla `elementos` en memoria.
 function servidorFalso() {
-  const srv = { filas: new Map(), pedidos: [], pareja: 'pa', vencida: false, falla: null };
+  const srv = { filas: new Map(), deposito: new Map(), pedidos: [], pareja: 'pa', vencida: false, falla: null };
   const respuesta = (status, v) => ({ ok: status < 300, status, text: async () => v === undefined ? '' : JSON.stringify(v) });
   srv.fetch = async (url, o = {}) => {
     if (url.startsWith('data:')) return { blob: async () => ({ data: url }) };
+    if (url.includes('/storage/')) return archivo(url.split('/object/')[1].replace(/^authenticated\//, ''), url, o);
     const cuerpo = o.body && JSON.parse(o.body);
     srv.pedidos.push({ url, cuerpo, cabeceras: o.headers });
     const fallo = srv.falla?.(url, cuerpo);
@@ -478,6 +479,15 @@ function servidorFalso() {
     for (const f of hechas) srv.filas.set(f.id, { ...structuredClone(f), version: srv.filas.has(f.id) ? f.version + 1 : f.version });
     return respuesta(201, hechas.map(f => ({ id: f.id })));
   };
+  // El depósito de fotos: subir dos veces la misma da 409 y borrar lo que no está, 404.
+  function archivo(ruta, url, { method = 'GET', body }) {
+    srv.pedidos.push({ url, method, ruta });
+    const fallo = srv.falla?.(url, undefined, method);
+    if (fallo) return respuesta(fallo);
+    if (method === 'POST') { if (srv.deposito.has(ruta)) return respuesta(409); srv.deposito.set(ruta, body); return respuesta(200, {}); }
+    if (method === 'DELETE') return respuesta(srv.deposito.delete(ruta) ? 200 : 404);
+    return srv.deposito.has(ruta) ? { ok: true, status: 200, blob: async () => srv.deposito.get(ruta) } : respuesta(404);
+  }
   return srv;
 }
 const sesionDe = (extra = {}) => JSON.stringify({ usuario: 'u', correo: 'a@prueba.test', token: 't', renovar: 'r', vence: 4e12, ...extra });
@@ -854,4 +864,46 @@ test('al sincronizar sube las fotos que faltan allá y baja las que faltan aquí
   assert.deepStrictEqual(llamadas.sort(), ['GET authenticated/fotos/pa/suya.jpg', 'POST fotos/pa/mia.jpg']);
   assert.deepStrictEqual(a.archivos.get('suya'), { data: 'de-ella' });
   assert.deepStrictEqual([...a.estado().planes[0].fotos].sort(), ['mia', 'suya']);
+});
+
+const enDeposito = id => `fotos/pa/${id}.jpg`;
+const subidasA = (srv, id) => srv.pedidos.filter(p => p.method === 'POST' && p.ruta === enDeposito(id)).length;
+// La pareja borra esas filas y, como hace su celular, también el archivo.
+function borraLaPareja(srv, ...ids) {
+  for (const id of ids) {
+    const f = srv.filas.get(id);
+    srv.filas.set(id, { ...f, datos: {}, borrado: true, version: f.version + 1 });
+    srv.deposito.delete(enDeposito(id));
+  }
+}
+async function conFotoSubida(srv) {
+  const a = montar({ datos: { ...conPlan(), planes: [{ id: 'p', t: 'Cena', cat: 'x', fotos: ['f1'] }] }, globales: { fetch: (...x) => srv.fetch(...x) } });
+  a.archivos.set('f1', { data: foto });
+  a.almacen['nosotros.sesion'] = sesionDe();
+  await sincronizarYa(a);
+  assert.ok(srv.deposito.has(enDeposito('f1')));
+  return a;
+}
+
+test('una foto que revive porque aquí se editó el plan se vuelve a subir', async () => {
+  const srv = servidorFalso(), a = await conFotoSubida(srv);
+  borraLaPareja(srv, 'p', 'f1');
+  a.ver("S.planes[0].notas = 'sigue'; save()");
+  await sincronizarYa(a);
+  assert.strictEqual(srv.filas.get('f1').borrado, false);
+  assert.ok(srv.deposito.has(enDeposito('f1')));
+});
+
+test('una foto que la pareja borró y vuelve con una copia importada se vuelve a subir', async () => {
+  const srv = servidorFalso(), a = await conFotoSubida(srv);
+  borraLaPareja(srv, 'f1');
+  await sincronizarYa(a);
+  assert.deepStrictEqual(a.estado().planes[0].fotos, []);
+  assert.deepStrictEqual(JSON.parse(a.almacen['nosotros.fotos']).ids, []);
+  await importar(a, { ...conPlan(), planes: [{ id: 'p', t: 'Cena', cat: 'x', fotos: ['f1'] }], archivos: { f1: foto } });
+  await esperar();
+  await sincronizarYa(a);
+  assert.ok(srv.deposito.has(enDeposito('f1')));
+  await sincronizarYa(a);
+  assert.strictEqual(subidasA(srv, 'f1'), 2, 'ya subida, no se repite');
 });
