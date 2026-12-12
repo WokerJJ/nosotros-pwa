@@ -65,6 +65,7 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 - **Categorías:** ver §10a (reemplazan a los chips).
 - **Tarjeta (`.it`):** `--sf`, borde `--bd`; el texto es un `<button>` que abre la edición.
 - **Corazón-casilla:** checkbox de 44×44 que muestra ♡ lila; marcado, ♥ rosa. Hecho = tachado + ♥ (no depende solo del color).
+- **Contador de veces:** en los planes que se repiten reemplaza a la casilla: 44×44, ♡/♥ de 28 px como ella y distintivo morado con el total (o "+"). Al sumar, latido y "♥ +1" (solo sin movimiento reducido). En el detalle, "Las veces" y "Quitar la última" como terciaria.
 - **Calendario:** cabecera `‹ mes año ›`; semana desde lunes; celdas de 44 px de alto como mínimo. Hoy = borde rosa; seleccionado = relleno morado. Marcas bajo el número: ♥ mesversario (rosa), ● fecha (lila), ◆ plan (texto). La forma distingue el tipo y hay leyenda. Debajo: lista del día y, en el mes actual, "Desde hoy"; en otro mes, lo de ese mes.
 - **Frasco (presupuesto):** frasco de 56×72 con tapa, se llena de abajo arriba (degradado rosa→morado) según ahorrado/total, con el porcentaje. Tarjeta: nombre, tipo, "ahorrado de total" y cuánto falta. Con aportes y sin gastos muestra lo ahorrado.
 - **Detalle de presupuesto:** frasco, lista de gastos previstos, lista de aportes (quién y cuánto) y botón "+ Gasto"; los aportes se agregan con el botón +.
