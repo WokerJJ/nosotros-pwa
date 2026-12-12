@@ -1,6 +1,6 @@
 // Cache-first para uso sin conexión. shortcut: sube V al cambiar archivos para forzar actualización.
-const V = 'nosotros-v9';
-const FILES = ['./', 'index.html', 'estilos.css', 'logica.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const V = 'nosotros-v10';
+const FILES = ['./', 'index.html', 'estilos.css', 'logica.js', 'iconos.js', 'media.js', 'recuerdos.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 // cache:'reload' evita llenar la caché nueva con archivos viejos de la caché HTTP.
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 // Solo borra cachés propias: en GitHub Pages el origen se comparte con otros proyectos.

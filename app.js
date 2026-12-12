@@ -1,6 +1,6 @@
 'use strict';
 const KEY = 'nosotros.v1';
-const CATS = {
+const CATS = { // el emoji ya no se muestra: el icono sale de iconos.js (D13)
   'Citas románticas': ['🕯️', ['Ver juntos el atardecer','Tener una cita bajo las estrellas','Hacer un picnic para dos','Ir a cenar a un restaurante bonito','Ver películas','Cocinar juntos','Salir por un helado','Tener una cita de café','Bailar una canción romántica','Escribirnos cartas de amor','Ver el amanecer juntos','Tener citas sorpresa']],
   'Momentos tiernos': ['🥹', ['Darnos un beso bajo la lluvia','Hacernos muchas fotos juntos','Tener una canción que sea nuestra','Intercambiar sacos o camisas','Darnos besitos en la frente','Crear una playlist juntos','Crear una cajita de recuerdos','Celebrar nuestros meses juntos','Tener apodos cariñosos','Abrazarnos sin ningún motivo','Escribirnos pequeñas notas de amor']],
   'Aventuras y diversión': ['🎢', ['Hacer un viaje improvisado','Ir a un parque de diversiones','Hacer una caminata por la naturaleza','Visitar pueblos nuevos','Ir a un glamping','Hacer un viaje por carretera','Ir a jugar bolos','Hacer una noche de juegos','Aprender a bailar juntos','Probar algo que ninguno haya hecho']],
@@ -16,7 +16,7 @@ function seed() {
   for (const [cat, [, items]] of Object.entries(CATS)) for (const t of items) planes.push({ id: uid(), cat, t, done: false, fecha: '', notas: '' });
   return { nombre: '', pareja: '', planes, fechas: [
     { id: 'inicio', t: 'Primera salida', fecha: '' }
-  ], notas: [], presupuestos: [] };
+  ], notas: [], presupuestos: [], listas: [] };
 }
 const ROTO = KEY + '.roto', RESPALDO = KEY + '.respaldo';
 let danado = false; // en esta sesión se encontraron datos ilegibles
@@ -87,7 +87,7 @@ function form(title, fields, v, onSave, onDel) {
 // --- vistas ---
 function render() {
   diaPintado = hoyISO();
-  const foco = selector(document.activeElement), scrollChips = $('app').querySelector('.chips')?.scrollLeft;
+  const foco = selector(document.activeElement);
   document.querySelectorAll('nav button').forEach(b => {
     b.classList.toggle('on', b.dataset.t === tab);
     if (b.dataset.t === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -98,32 +98,31 @@ function render() {
   $('dias').textContent = hay ? `${n} día${n === 1 ? '' : 's'}` : '';
   $('sub').textContent = hay ? `desde nuestra primera salida · mesversario ${cuando(proximoMesversario(ini.fecha, hoyISO()) ?? 0)}` : '';
   const aviso = danado ? `<div class="note" role="alert">⚠️ No pudimos leer tus datos guardados. Apartamos una copia sin cambios: descárgala antes de seguir.<div class="row">${botonRoto}</div></div>` : '';
+  $('fab').hidden = (tab === 'planes' && !!planAbierto) || (tab === 'musica' && !!listaAbierta);
   $('fab').setAttribute('aria-label', tab === 'presu' && S.presupuestos.some(p => p.id === abierto) ? 'Agregar aporte' : 'Agregar');
-  $('app').innerHTML = aviso + { planes: vPlanes, fechas: vFechas, presu: vPresu, zona: vZona }[tab]();
-  const chips = $('app').querySelector('.chips');
-  if (chips && scrollChips) chips.scrollLeft = scrollChips;
+  $('app').innerHTML = aviso + { planes: vPlanes, fechas: vFechas, presu: vPresu, zona: vZona, musica: vMusica }[tab]();
+  pintarFotos();
   enfocar(foco);
 }
+const filaPlan = p => `<div class="it${p.done ? ' done' : ''}"><input type="checkbox" class="corazon" aria-label="Hecho: ${esc(p.t)}" data-c="${p.id}"${p.done ? ' checked' : ''}><button class="t" data-plan="${p.id}"><b>${esc(p.t)}</b>${p.done && p.hecho ? `<small>Hecho el ${legible(p.hecho, hoyISO())}</small>` : p.fecha ? `<small>${legible(p.fecha, hoyISO())} · ${cuando(diff(p.fecha, hoyISO()))}</small>` : ''}${p.fotos.length || p.canciones.length ? `<small>${p.fotos.length ? ICO.foto + p.fotos.length : ''} ${p.canciones.length ? ICO.nota + p.canciones.length : ''}</small>` : ''}</button></div>`;
+const categorias = () => [...new Set([...Object.keys(CATS), ...S.planes.map(p => p.cat)])];
+const avance = ps => `<span class="bar"><i style="width:${ps.length ? ps.filter(p => p.done).length / ps.length * 100 : 0}%"></i></span>`;
 function vPlanes() {
-  const hechos = S.planes.filter(p => p.done).length, n = S.planes.length;
-  const cats = Object.keys(CATS), extra = [...new Set(S.planes.map(p => p.cat))].filter(c => !cats.includes(c));
-  const all = [...cats, ...extra];
-  let h = `<div>${hechos} de ${n} planes hechos</div><div class="bar"><i style="width:${n ? hechos / n * 100 : 0}%"></i></div>`;
-  h += `<div class="chips">` + ['Todas', ...all].map(c => `<button class="chip${c === filtro ? ' on' : ''}" aria-pressed="${c === filtro}" data-f="${esc(c)}">${esc(c)}</button>`).join('') + `</div>`;
-  const show = filtro === 'Todas' ? all : [filtro];
-  let any = false;
-  for (const c of show) {
-    const ps = S.planes.filter(p => p.cat === c);
-    if (!ps.length) continue; any = true;
-    h += `<h2>${(CATS[c] || ['📌'])[0]} ${esc(c)}</h2>` + ps.map(p => `<div class="it${p.done ? ' done' : ''}"><input type="checkbox" class="corazon" aria-label="Hecho: ${esc(p.t)}" data-c="${p.id}"${p.done ? ' checked' : ''}><button class="t" data-e="${p.id}"><b>${esc(p.t)}</b>${p.fecha ? `<small>📅 ${legible(p.fecha)} · ${cuando(diff(p.fecha, hoyISO()))}</small>` : ''}${p.notas ? `<small>${esc(p.notas)}</small>` : ''}</button></div>`).join('');
+  const plan = S.planes.find(p => p.id === planAbierto);
+  if (plan) return vPlan(plan);
+  if (filtro !== 'Todas') {
+    const ps = S.planes.filter(p => p.cat === filtro);
+    return `<button class="btn" data-f="Todas">${ICO.volver}Categorías</button><h2>${ICO[filtro] || ICO.otra} ${esc(filtro)}</h2>` + (ps.length ? ps.map(filaPlan).join('') : '<div class="empty">Sin planes aquí. Toca + para agregar.</div>');
   }
-  return h + (any ? '' : '<div class="empty">Sin planes aquí. Toca + para agregar.</div>');
+  return `<div>${S.planes.filter(p => p.done).length} de ${S.planes.length} planes hechos</div>${avance(S.planes)}<div class="cats">` + categorias().map(c => {
+    const ps = S.planes.filter(p => p.cat === c);
+    return ps.length ? `<button class="cat" data-f="${esc(c)}">${ICO[c] || ICO.otra}<b>${esc(c)}</b><small>${ps.filter(p => p.done).length}/${ps.length} hechos</small>${avance(ps)}</button>` : '';
+  }).join('') + `</div>`;
 }
 const MARCAS = { mes: ['♥', 'Mesversario'], fecha: ['●', 'Fecha'], plan: ['◆', 'Plan'] };
-const legible = (f, o = { day: 'numeric', month: 'short' }) => parse(f).toLocaleDateString('es-CO', o);
 function evento(e) {
   const marca = `<span class="m ${e.tipo}" aria-hidden="true">${MARCAS[e.tipo][0]}</span><span class="sr">${MARCAS[e.tipo][1]}</span>`;
-  const txt = `<b>${esc(e.t)}</b><small>${e.fecha ? `${legible(e.fecha)} · ${cuando(diff(e.fecha, hoyISO()))}` : 'sin fecha'}</small>`;
+  const txt = `<b>${esc(e.t)}</b><small>${e.fecha ? `${legible(e.fecha, hoyISO())} · ${cuando(diff(e.fecha, hoyISO()))}` : 'sin fecha'}</small>`;
   return `<div class="it">${marca}${e.tipo === 'mes' ? `<div class="t">${txt}</div>` : `<button class="t" data-e="${e.id}" data-k="${e.tipo === 'plan' ? 'planes' : 'fechas'}">${txt}</button>`}</div>`;
 }
 function vFechas() {
@@ -135,14 +134,15 @@ function vFechas() {
   h += cs.map(f => {
     if (!f) return '<span></span>';
     const ev = delMes.filter(e => e.fecha === f), tipos = [...new Set(ev.map(e => e.tipo))];
-    return `<button class="dia${f === hoy ? ' hoy' : ''}${f === sel ? ' sel' : ''}" data-d="${f}" aria-pressed="${f === sel}" aria-label="${esc([legible(f, { day: 'numeric', month: 'long' }), ...ev.map(e => `${MARCAS[e.tipo][1]}: ${e.t}`)].join(', '))}">${+f.slice(8)}<i>${tipos.map(t => `<span class="m ${t}">${MARCAS[t][0]}</span>`).join('')}</i></button>`;
+    return `<button class="dia${f === hoy ? ' hoy' : ''}${f === sel ? ' sel' : ''}" data-d="${f}" aria-pressed="${f === sel}" aria-label="${esc([legible(f, hoy, { day: 'numeric', month: 'long' }), ...ev.map(e => `${MARCAS[e.tipo][1]}: ${e.t}`)].join(', '))}">${+f.slice(8)}<i>${tipos.map(t => `<span class="m ${t}">${MARCAS[t][0]}</span>`).join('')}</i></button>`;
   }).join('') + `</div>`;
   h += `<p class="leyenda">` + Object.entries(MARCAS).map(([k, [c, n]]) => `<span><span class="m ${k}" aria-hidden="true">${c}</span> ${n}</span>`).join('') + `</p>`;
   const delDia = delMes.filter(e => e.fecha === sel);
-  if (sel) h += `<h2>${legible(sel, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>` + (delDia.length ? delDia.map(evento).join('') : '<div class="empty">Día libre. Toca + para planear algo.</div>');
+  if (sel) h += `<h2>${legible(sel, hoy, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>` + (delDia.length ? delDia.map(evento).join('') : '<div class="empty">Día libre. Toca + para planear algo.</div>');
+  const esteMes = hoy.slice(0, 7) === dias[0].slice(0, 7);
   const lim = parse(hoy); lim.setDate(lim.getDate() + 60);
-  const prox = eventos(S, hoy, iso(lim));
-  h += `<h2>Lo que viene</h2>` + (prox.length ? prox.map(evento).join('') : '<div class="empty">Nada en los próximos 60 días.</div>');
+  const prox = esteMes ? eventos(S, hoy, iso(lim)) : delMes;
+  h += `<h2>${esteMes ? 'Desde hoy' : 'En ' + titulo}</h2>` + (prox.length ? prox.map(evento).join('') : `<div class="empty">Nada ${esteMes ? 'en los próximos 60 días' : 'este mes'}.</div>`);
   const sin = S.fechas.filter(f => !f.fecha);
   return h + (sin.length ? '<h2>Sin fecha</h2>' + sin.map(f => evento({ ...f, tipo: 'fecha' })).join('') : '');
 }
@@ -170,31 +170,37 @@ function mover(kind, id) {
 }
 
 function vZona() {
-  return `<div class="note">🔒 Todo esto vive solo en este celular. Marcar una nota como compartida todavía no la envía: se verá en el otro celular cuando haya sincronización. La copia exportada incluye también las privadas.</div>` +
+  return `<div class="note">🔒 Todo esto vive solo en este celular. Marcar una nota como compartida todavía no la envía: se verá en el otro celular cuando haya sincronización. La copia exportada incluye las notas privadas y las fotos, pero no los audios.</div>` +
     (S.notas.length ? S.notas.map(n => `<div class="it"><button class="t" data-e="${n.id}"><b>${esc(n.t)}</b><small><span class="vis${n.vis === 'Compartida' ? ' si' : ''}">${n.vis === 'Compartida' ? '💞 Compartida' : '🔒 Privada'}</span> ${esc(n.tag)}${n.txt ? ' · ' + esc(n.txt.slice(0, 80)) : ''}</small></button></div>`).join('') : '<div class="empty">Sin notas. Toca + para agregar.</div>') +
     `<div class="row"><button class="btn" id="exp">Exportar copia</button><button class="btn" id="imp">Importar copia</button><button class="btn" id="nom">Nosotros dos</button>${!danado && copias(ROTO).length ? botonRoto : ''}${copias(RESPALDO).length ? '<button class="btn" id="resp">Descargar respaldo previo</button>' : ''}</div><input type="file" id="file" accept="application/json" hidden>`;
 }
 
 // --- acciones ---
-const planF = () => [{ k: 't', label: 'Plan', req: 1 }, { k: 'cat', label: 'Categoría', type: 'select', opts: [...new Set([...Object.keys(CATS), ...S.planes.map(p => p.cat)])] }, { k: 'fecha', label: 'Fecha (opcional)', type: 'date' }, { k: 'notas', label: 'Notas', type: 'textarea' }];
+const planF = it => [it ? { k: 't', label: 'Plan', req: 1 } : { k: 't', label: 'Plan (uno por línea para agregar varios)', type: 'textarea', req: 1 }, { k: 'cat', label: 'Categoría', type: 'select', opts: categorias() }, { k: 'nueva', label: 'O una categoría nueva (opcional)' }, { k: 'fecha', label: 'Fecha (opcional)', type: 'date' }, ...(it && it.done ? [{ k: 'hecho', label: 'Lo hicimos el', type: 'date' }] : []), { k: 'notas', label: 'Notas', type: 'textarea' }];
 const fechaF = [{ k: 't', label: 'Qué', req: 1 }, { k: 'fecha', label: 'Fecha', type: 'date', req: 1 }];
 const notaF = [{ k: 't', label: 'Título', req: 1 }, { k: 'tag', label: 'Etiqueta', type: 'select', opts: TAGS }, { k: 'txt', label: 'Nota', type: 'textarea' }, { k: 'vis', label: 'Quién la puede ver', type: 'select', opts: ['Privada', 'Compartida'] }];
+const listaF = [{ k: 't', label: 'Nombre de la lista', req: 1 }];
 const presuF = [{ k: 't', label: 'Para qué', req: 1 }, { k: 'tipo', label: 'Tipo', type: 'select', opts: TIPOS }];
 function edit(kind, id, base = {}) {
   const arr = S[kind], it = arr.find(x => x.id === id);
-  const cfg = { planes: ['Plan', planF()], fechas: ['Fecha', fechaF], notas: ['Nota', notaF], presupuestos: ['Presupuesto', presuF] }[kind];
+  const cfg = { planes: ['Plan', planF(it)], fechas: ['Fecha', fechaF], notas: ['Nota', notaF], presupuestos: ['Presupuesto', presuF], listas: ['Lista', listaF] }[kind];
   form(cfg[0], cfg[1], it || (kind === 'notas' ? { tag: TAGS[0] } : kind === 'planes' ? { cat: filtro === 'Todas' ? 'Citas románticas' : filtro } : base), o => {
-    if (it) Object.assign(it, o);
-    else {
-      const nuevo = { id: uid(), ...(kind === 'planes' && { done: false }), ...(kind === 'presupuestos' && { gastos: [], aportes: [] }), ...o };
-      arr.push(nuevo);
-      if (kind === 'presupuestos') abierto = nuevo.id;
+    const { nueva, ...datos } = o;
+    if (nueva) datos.cat = nueva;
+    if (it) Object.assign(it, datos);
+    else for (const t of kind === 'planes' ? lineas(datos.t) : [datos.t]) {
+      const extra = { planes: { done: false, hecho: '', fotos: [], canciones: [] }, presupuestos: { gastos: [], aportes: [] }, listas: { canciones: [] } }[kind];
+      const item = { id: uid(), ...extra, ...datos, ...(t !== undefined && { t }) };
+      arr.push(item);
+      if (kind === 'presupuestos') abierto = item.id;
+      if (kind === 'listas') listaAbierta = item.id;
     }
-  }, it && it.id !== 'inicio' ? () => arr.splice(arr.indexOf(it), 1) : null);
+  }, it && it.id !== 'inicio' ? () => { arr.splice(arr.indexOf(it), 1); (it.fotos || []).forEach(borrarArchivo); } : null);
 }
 $('app').onclick = e => {
   const t = e.target, c = t.closest('[data-e]'), f = t.closest('[data-f]');
-  if (t.dataset.c) { const p = S.planes.find(x => x.id === t.dataset.c); p.done = t.checked; save(); render(); }
+  if (t.dataset.c) { const p = S.planes.find(x => x.id === t.dataset.c); p.done = t.checked; p.hecho = t.checked ? hoyISO() : ''; save(); render(); }
+  else if (clicRecuerdos(t)) return;
   else if (f) { filtro = f.dataset.f; render(); }
   else if (c) edit(c.dataset.k || { planes: 'planes', zona: 'notas' }[tab], c.dataset.e);
   else if (t.closest('[data-p]')) { abierto = t.closest('[data-p]').dataset.p; render(); scrollTo(0, 0); }
@@ -204,7 +210,7 @@ $('app').onclick = e => {
   else if (t.closest('[data-d]')) { sel = t.closest('[data-d]').dataset.d; render(); }
   else if (t.closest('[data-m]')) { mes = new Date(mes.getFullYear(), mes.getMonth() + +t.closest('[data-m]').dataset.m, 1); sel = ''; render(); }
   else if (t.id === 'exp') {
-    descargar(JSON.stringify(S), 'nosotros-copia.json');
+    exportar();
   }
   else if (t.id === 'roto') descargarUltima(ROTO, 'nosotros-copia-danada.json');
   else if (t.id === 'resp') descargarUltima(RESPALDO, 'nosotros-copia-respaldo.json');
@@ -212,17 +218,35 @@ $('app').onclick = e => {
   else if (t.id === 'nom') pedirNombres();
 };
 $('app').onchange = e => {
-  if (e.target.id !== 'file' || !e.target.files[0]) return;
-  e.target.files[0].text().then(tx => {
-    const n = normalizar(JSON.parse(tx));
+  const { id, files } = e.target;
+  if (id === 'fotos') { const p = duenio(); return subir([...files], async (i, f) => { await guardarArchivo(i, await reducir(f)); p.fotos.push(i); }); }
+  if (id === 'audios') { const l = duenio(); return subir([...files], async (i, f) => { await guardarArchivo(i, f); l.canciones.push({ id: uid(), t: f.name.replace(/\.\w+$/, ''), pista: i }); }); }
+  if (id !== 'file' || !files[0]) return;
+  files[0].text().then(tx => {
+    const copia = JSON.parse(tx), n = normalizar(copia);
     if (!confirm(`Esto reemplaza los datos de este celular.\nAhora: ${conteos(S)}\nArchivo: ${conteos(n)}\n¿Continuar?`)) return;
     try { apartar(RESPALDO, JSON.stringify(S)); localStorage.setItem(KEY, JSON.stringify(n)); }
     catch (err) { alert('No se pudo guardar (¿sin espacio?). No se cambió nada.'); return; }
-    S = n; abierto = null; render();
+    S = n; abierto = planAbierto = listaAbierta = null; render();
+    restaurarFotos(copia.archivos);
   }).catch(() => alert('Archivo no válido'));
 };
-$('fab').onclick = () => tab === 'presu' && S.presupuestos.some(p => p.id === abierto) ? mover('aportes') : edit({ planes: 'planes', fechas: 'fechas', presu: 'presupuestos', zona: 'notas' }[tab], undefined, tab === 'fechas' ? { fecha: sel } : {});
-$('nav').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; abierto = null; render(); scrollTo(0, 0); } };
+// La copia incluye las fotos; los audios no (pesan demasiado).
+async function exportar() {
+  const archivos = {};
+  for (const id of S.planes.flatMap(p => p.fotos)) { const b = await leerArchivo(id); if (b) archivos[id] = await aTexto(b); }
+  descargar(JSON.stringify({ ...S, archivos }), 'nosotros-copia.json');
+}
+async function restaurarFotos(archivos) {
+  try {
+    for (const [id, d] of Object.entries(archivos || {}))
+      if (/^[\w-]+$/.test(id) && String(d).startsWith('data:image/')) await guardarArchivo(id, await (await fetch(d)).blob());
+    render();
+  } catch (e) { alert('No se pudieron restaurar todas las fotos.'); }
+}
+$('player').onclick = e => { if (e.target.closest('[data-cerrar]')) cerrarReproductor(); };
+$('fab').onclick = () => tab === 'musica' ? edit('listas') : tab === 'presu' && S.presupuestos.some(p => p.id === abierto) ? mover('aportes') : edit({ planes: 'planes', fechas: 'fechas', presu: 'presupuestos', zona: 'notas' }[tab], undefined, tab === 'fechas' ? { fecha: sel } : {});
+$('nav').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; abierto = planAbierto = listaAbierta = null; filtro = 'Todas'; render(); scrollTo(0, 0); } };
 function pedirNombres() {
   const ini = S.fechas.find(f => f.id === 'inicio');
   form('¿Quiénes son?', [
@@ -249,6 +273,8 @@ addEventListener('storage', e => {
   $('dlg').close(); S = load(); render();
 });
 
+const PESTANAS = { planes: 'Planes', fechas: 'Calendario', musica: 'Música', presu: 'Ahorros', zona: 'Mi zona' };
+document.querySelectorAll('nav button').forEach(b => { b.innerHTML = ICO[b.dataset.t] + PESTANAS[b.dataset.t]; });
 render();
 if (!danado && (!S.nombre || !S.pareja)) pedirNombres();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

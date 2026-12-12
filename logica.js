@@ -57,6 +57,32 @@ function resumen(p) {
   return { total, ahorrado, falta: Math.max(0, total - ahorrado), pct: total ? Math.min(100, Math.floor(ahorrado / total * 100)) : 0 };
 }
 
+const legible = (f, hoy, o = { day: 'numeric', month: 'short' }) => parse(f).toLocaleDateString('es-CO', f.slice(0, 4) === hoy.slice(0, 4) ? o : { ...o, year: 'numeric' });
+
+// Solo enlaces https de Spotify y YouTube. El reproductor se arma con el id, nunca con el texto pegado.
+function enlace(url) {
+  let u; try { u = new URL(String(url).trim()); } catch (e) { return null; }
+  if (u.protocol !== 'https:') return null;
+  const id = v => /^[\w-]+$/.test(v || '') ? v : null, h = u.hostname.replace(/^(www|m|music)\./, '');
+  if (h === 'open.spotify.com') {
+    const m = /^\/(?:intl-[a-z]+\/)?(track|album|playlist)\/([A-Za-z0-9]+)$/.exec(u.pathname);
+    return m && { tipo: 'spotify', url: u.href, embed: `https://open.spotify.com/embed/${m[1]}/${m[2]}` };
+  }
+  const yt = 'https://www.youtube-nocookie.com/embed/';
+  let v = null, l = null;
+  if (h === 'youtu.be') v = id(u.pathname.slice(1));
+  else if (h === 'youtube.com') { if (u.pathname === '/watch') v = id(u.searchParams.get('v')); else if (u.pathname === '/playlist') l = id(u.searchParams.get('list')); }
+  if (v) return { tipo: 'youtube', url: u.href, embed: `${yt}${v}?autoplay=1` };
+  return l ? { tipo: 'youtube', url: u.href, embed: `${yt}videoseries?list=${l}&autoplay=1` } : null;
+}
+
+const lineas = s => String(s).split('\n').map(x => x.trim()).filter(Boolean);
+const idValido = v => typeof v === 'string' && /^[\w-]+$/.test(v);
+
+// Canciones: un enlace válido o un audio guardado en el celular.
+const canciones = a => !Array.isArray(a) ? [] : a.filter(c => c && (enlace(c.url) || idValido(c.pista)))
+  .map(c => ({ id: idSeguro(c.id), t: texto(c.t), ...(enlace(c.url) ? { url: c.url } : { pista: c.pista }) }));
+
 function lista(d, k, limpiar) {
   if (!Array.isArray(d[k]) || !d[k].every(x => x && typeof x === 'object')) throw new Error(`Copia inválida: ${k}`);
   return d[k].map(limpiar);
@@ -68,7 +94,9 @@ function normalizar(d) {
   return {
     nombre: texto(d.nombre),
     pareja: texto(d.pareja),
-    planes: lista(d, 'planes', p => ({ id: idSeguro(p.id), cat: texto(p.cat), t: texto(p.t), done: p.done === true, fecha: fecha(p.fecha), notas: texto(p.notas) })),
+    planes: lista(d, 'planes', p => ({ id: idSeguro(p.id), cat: texto(p.cat), t: texto(p.t), done: p.done === true, fecha: fecha(p.fecha), notas: texto(p.notas), hecho: fecha(p.hecho),
+      fotos: Array.isArray(p.fotos) ? p.fotos.filter(idValido) : [], canciones: canciones(p.canciones) })),
+    listas: d.listas === undefined ? [] : lista(d, 'listas', l => ({ id: idSeguro(l.id), t: texto(l.t), canciones: canciones(l.canciones) })),
     fechas: lista(d, 'fechas', f => ({ id: idSeguro(f.id), t: texto(f.t), fecha: fecha(f.fecha) })),
     notas: lista(d, 'notas', n => ({ id: idSeguro(n.id), t: texto(n.t), tag: texto(n.tag), txt: texto(n.txt), vis: n.vis === 'Compartida' ? 'Compartida' : 'Privada' })),
     presupuestos: d.presupuestos === undefined ? [] : lista(d, 'presupuestos', p => ({
@@ -97,7 +125,7 @@ function celdas(y, m) {
 function eventos(S, desde, hasta) {
   const ev = [
     ...S.fechas.map(f => ({ id: f.id, t: f.t, fecha: f.fecha, tipo: 'fecha' })),
-    ...S.planes.map(p => ({ id: p.id, t: p.t, fecha: p.fecha, tipo: 'plan' }))
+    ...S.planes.map(p => ({ id: p.id, t: p.t, fecha: (p.done && p.hecho) || p.fecha, tipo: 'plan' }))
   ];
   const ini = S.fechas.find(f => f.id === 'inicio');
   if (ini && ini.fecha) {
@@ -110,4 +138,4 @@ function eventos(S, desde, hasta) {
   return ev.filter(e => e.fecha && e.fecha >= desde && e.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
-if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, fechaValida, FECHA_MIN, FECHA_MAX, normalizar, dinero, pesos, resumen, aportantes, ponerInicio, conteos, diff, cuando, proximoMesversario, resumenTxt, mesversarioEn, celdas, eventos };
+if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, fechaValida, FECHA_MIN, FECHA_MAX, normalizar, dinero, pesos, resumen, aportantes, ponerInicio, conteos, diff, cuando, proximoMesversario, resumenTxt, mesversarioEn, celdas, eventos, legible, enlace, lineas };

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const codigo = ['logica.js', 'app.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
+const codigo = ['logica.js', 'iconos.js', 'media.js', 'recuerdos.js', 'app.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
 
 function elemento() {
   let html = '', hijos = {};
@@ -22,7 +22,7 @@ function elemento() {
 function montar({ datos, crudo, hoy = '2030-03-10', almacen = {} } = {}) {
   if (datos) almacen['nosotros.v1'] = JSON.stringify(datos);
   if (crudo) almacen['nosotros.v1'] = crudo;
-  const ids = {}, nav = ['planes', 'fechas', 'presu', 'zona'].map(t => Object.assign(elemento(), { dataset: { t } }));
+  const ids = {}, nav = ['planes', 'fechas', 'musica', 'presu', 'zona'].map(t => Object.assign(elemento(), { dataset: { t } }));
   const app = { controles: {}, almacen, hoy, lleno: false, respuesta: true, mensajes: [], descargas: [], oyentes: {} };
   const Reloj = class extends Date { constructor(...a) { super(...(a.length ? a : [app.hoy + 'T12:00:00'])); } };
   const $ = id => ids[id] ||= elemento();
@@ -182,12 +182,10 @@ test('en el detalle de un presupuesto el botón + agrega un aporte y no hay otro
   assert.strictEqual(a.$('fab').attrs['aria-label'], 'Agregar');
 });
 
-test('redibujar conserva el scroll de los chips y devuelve el foco', () => {
+test('redibujar devuelve el foco al control usado', () => {
   const a = montar({ datos: datos() });
-  a.$('app').querySelector('.chips').scrollLeft = 120;
   a.ctx.document.activeElement = { id: '', dataset: { f: 'Sueños por cumplir' } };
   a.pulsar({ f: 'Sueños por cumplir' });
-  assert.strictEqual(a.$('app').querySelector('.chips').scrollLeft, 120);
   assert.strictEqual(a.controles['[data-f="Sueños por cumplir"]']?.enfocado, 1);
   a.ctx.document.activeElement = { id: 'fab', dataset: {} };
   a.ver('edit("notas")');
@@ -214,5 +212,29 @@ test('el diálogo se nombra con su título', () => {
 test('la pestaña activa se anuncia con aria-current', () => {
   const a = montar({ datos: datos() });
   a.ir('presu');
-  assert.deepStrictEqual(a.nav.map(b => b.attrs['aria-current']), [undefined, undefined, 'page', undefined]);
+  assert.deepStrictEqual(a.nav.map(b => b.attrs['aria-current']), [undefined, undefined, undefined, 'page', undefined]);
+});
+
+test('agregar varios planes de una vez, en una categoría nueva', () => {
+  const a = montar({ datos: datos() });
+  a.ver('edit("planes")');
+  a.enviar({ t: 'Ir a cine\n\n  Volar cometa ', cat: 'Citas románticas', nueva: 'Antojos' });
+  assert.deepStrictEqual(a.estado().planes.map(p => [p.t, p.cat]), [['Ir a cine', 'Antojos'], ['Volar cometa', 'Antojos']]);
+});
+
+test('marcar un plan guarda el día en que se hizo y desmarcarlo lo borra', () => {
+  const a = montar({ datos: { ...datos(), planes: [{ id: 'p', t: 'Cena', cat: 'x' }] } });
+  const marcar = checked => a.$('app').onclick({ target: { dataset: { c: 'p' }, id: '', checked, closest: () => null } });
+  marcar(true);
+  assert.strictEqual(a.estado().planes[0].hecho, '2030-03-10');
+  marcar(false);
+  assert.strictEqual(a.estado().planes[0].hecho, '');
+});
+
+test('el calendario de otro mes no mezcla lo que viene desde hoy', () => {
+  const a = montar({ datos: { ...datos(), fechas: [{ id: 'f', t: 'Grado', fecha: '2030-03-20' }] } });
+  a.ir('fechas');
+  assert.match(a.$('app').innerHTML, /Desde hoy[\s\S]*Grado/);
+  a.pulsar({ m: '1' });
+  assert.doesNotMatch(a.$('app').innerHTML, /Desde hoy|Grado/);
 });
