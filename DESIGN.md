@@ -86,6 +86,16 @@ Cercana, breve, sin culpa. Confirmar solo acciones destructivas. Fechas legibles
 ## 9. Accesibilidad
 Objetivos ≥ 44 px, `lang="es"`, etiquetas en los inputs, foco visible (contorno rosa), no depender solo del color, las marcas ♥ ● ◆ llevan su nombre en texto solo para lector de pantalla (`.sr`), `prefers-reduced-motion` desactiva transiciones.
 
+## 10a. Recuerdos, música y categorías
+- **Iconos:** Phosphor (MIT) en estilo *duotone*, copiados como SVG en `iconos.js` (solo los usados). Toman el color del texto. Reemplazan los emojis de la interfaz (D13).
+- **Categorías como constelaciones:** rejilla de 2 columnas. Cada tarjeta: icono, nombre, "hechos/total" y barra fina. Tocarla abre sus planes; "‹ Categorías" vuelve.
+- **Detalle del plan:** corazón, título, notas, "Lo hicimos el 3 de marzo de 2027", rejilla de fotos (3 columnas, radio 12) y canciones. Botón "Editar".
+- **Fotos:** se reducen a 1280 px y se guardan en IndexedDB; van incluidas en la copia exportada.
+- **Música (pestaña):** listas propias. Cada canción es un enlace de Spotify o YouTube / YouTube Music (necesita internet, reproductor oficial incrustado) o un audio del celular (funciona sin internet y pasa solo a la siguiente).
+- **Reproductor:** fijo sobre la navegación, no se detiene al cambiar de pestaña. Nada de Spotify o YouTube se carga hasta tocar reproducir. Los audios no van en la copia exportada.
+- **Calendario:** en el mes actual se muestra "Desde hoy"; en otro mes, lo de ese mes. Las fechas de otro año muestran el año. Un plan hecho aparece el día en que se hizo.
+- **Agregar planes:** uno o varios (uno por línea), con categoría existente o nueva.
+
 ## 10. Decisiones registradas
 | # | Decisión | Motivo |
 |---|---|---|
@@ -101,6 +111,8 @@ Objetivos ≥ 44 px, `lang="es"`, etiquetas en los inputs, foco visible (contorn
 | D10 | Mesversarios calculados, no guardados | No se desactualizan ni se duplican |
 | D11 | Presupuesto = gastos previstos + aportes; en este celular | Deja ver total, ahorrado y faltante; es un registro, no mueve dinero |
 | D12 | Cada nota es privada (por defecto) o compartida | Transparencia; "compartida" solo la marca hasta que haya sincronización |
+| D13 | Iconos Phosphor duotone en vez de emojis (reemplaza D4) | Aspecto propio y coherente; sin dependencia en ejecución |
+| D14 | Fotos y audios en IndexedDB; canciones en línea solo por enlace | `localStorage` no alcanza; no se descarga contenido de Spotify ni YouTube |
 
 ## 11. Pendientes
 - Sincronización entre los dos (etapa 3).
