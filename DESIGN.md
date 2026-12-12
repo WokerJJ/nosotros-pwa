@@ -66,7 +66,7 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 - **Tarjeta (`.it`):** `--sf`, borde `--bd`; el texto es un `<button>` que abre la edición.
 - **Corazón-casilla:** checkbox de 44×44 que muestra ♡ lila; marcado, ♥ rosa. Hecho = tachado + ♥ (no depende solo del color).
 - **Calendario:** cabecera `‹ mes año ›`; semana desde lunes; celdas de 44 px de alto como mínimo. Hoy = borde rosa; seleccionado = relleno morado. Marcas bajo el número: ♥ mesversario (rosa), ● fecha (lila), ◆ plan (texto). La forma distingue el tipo y hay leyenda. Debajo: lista del día y "Lo que viene" (60 días).
-- **Frasco (presupuesto):** frasco de 56×72 con tapa, se llena de abajo arriba (degradado rosa→morado) según ahorrado/total, con el porcentaje. Tarjeta: nombre, tipo, "ahorrado de total" y cuánto falta.
+- **Frasco (presupuesto):** frasco de 56×72 con tapa, se llena de abajo arriba (degradado rosa→morado) según ahorrado/total, con el porcentaje. Tarjeta: nombre, tipo, "ahorrado de total" y cuánto falta. Con aportes y sin gastos muestra lo ahorrado.
 - **Detalle de presupuesto:** frasco, lista de gastos previstos, lista de aportes (quién y cuánto) y botones "+ Gasto" y "+ Aporte".
 - **Primer uso:** diálogo "¿Quiénes son?" con tu nombre, el de tu pareja y la primera salida (opcional). Se edita en Mi zona con "Nosotros dos". Sin primera salida, el encabezado no muestra contador ni mesversario.
 - **Datos ilegibles:** aviso (`.note`) arriba con "Descargar copia dañada"; el botón sigue disponible en Mi zona.

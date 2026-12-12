@@ -50,7 +50,7 @@ function proximoMesversario(inicio, hoy) {
   }
   return null;
 }
-const resumenTxt = r => r.total ? `${pesos(r.ahorrado)} de ${pesos(r.total)} · ${r.falta ? 'faltan ' + pesos(r.falta) : '¡completo! 💞'}` : 'Agrega los gastos para saber la meta';
+const resumenTxt = r => r.total ? `${pesos(r.ahorrado)} de ${pesos(r.total)} · ${r.falta ? 'faltan ' + pesos(r.falta) : '¡completo! 💞'}` : r.ahorrado ? `${pesos(r.ahorrado)} ahorrados · agrega los gastos para saber la meta` : 'Agrega los gastos para saber la meta';
 
 function resumen(p) {
   const suma = a => a.reduce((s, x) => s + x.valor, 0), total = suma(p.gastos), ahorrado = suma(p.aportes);

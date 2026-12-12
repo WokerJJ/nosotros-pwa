@@ -102,3 +102,7 @@ test('resumenTxt describe lo ahorrado y lo que falta', () => {
   assert.strictEqual(L.resumenTxt({ total: 3000, ahorrado: 1000, falta: 2000 }), '$ 1.000 de $ 3.000 · faltan $ 2.000');
   assert.strictEqual(L.resumenTxt({ total: 3000, ahorrado: 3000, falta: 0 }), '$ 3.000 de $ 3.000 · ¡completo! 💞');
 });
+
+test('resumenTxt muestra lo ahorrado aunque no haya gastos', () => {
+  assert.strictEqual(L.resumenTxt({ total: 0, ahorrado: 5000, falta: 0 }), '$ 5.000 ahorrados · agrega los gastos para saber la meta');
+});
