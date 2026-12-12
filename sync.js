@@ -72,17 +72,23 @@ function conservar(L, base, R) {
   return { volver, revivir };
 }
 
-// Cada celular sembró los planes con ids distintos: la primera vez se emparejan por categoría y título.
+const semilla = typeof idSemilla === 'function' ? idSemilla : require('./logica.js').idSemilla;
+const sinTocar = p => !p.done && !p.fecha && !p.hecho && !p.notas && !p.fotos.length && !p.canciones.length;
+
+// Los celulares de antes sembraron los planes con ids aleatorios: la primera vez se emparejan por categoría y título.
 function emparejar(S, base, remotas) {
   const clave = p => `${p.cat}|${p.t}`.toLowerCase();
   const locales = new Set(S.planes.map(p => p.id)), libres = new Map();
   remotas.forEach(r => { if (r.tipo === 'plan' && !r.borrado && !locales.has(r.id)) libres.set(clave(r.datos), r.id); });
-  const enServidor = new Set(remotas.map(r => r.id));
+  const enServidor = new Set(remotas.map(r => r.id)), borrados = new Set(remotas.filter(r => r.borrado).map(r => r.id));
   S.planes.forEach(p => {
     const marca = base[p.id];
-    if (p.soloAqui || (marca && marca !== RESTAURAR) || enServidor.has(p.id) || !libres.has(clave(p))) return;
-    const k = clave(p), antes = p.id;
-    p.id = libres.get(k); libres.delete(k);
+    if (p.soloAqui || (marca && marca !== RESTAURAR) || enServidor.has(p.id)) return;
+    const k = clave(p), antes = p.id, fijo = semilla(p.cat, p.t);
+    if (libres.has(k)) { p.id = libres.get(k); libres.delete(k); }
+    // Un plan inicial intacto que la pareja ya borró toma su id fijo, para que no resucite.
+    else if (sinTocar(p) && borrados.has(fijo) && !locales.has(fijo)) p.id = fijo;
+    else return;
     if (marca) { base[p.id] = marca; delete base[antes]; }
   });
 }

@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { unir, aFilas } = require('../sync.js');
-const { normalizar } = require('../logica.js');
+const { normalizar, idSemilla } = require('../logica.js');
 
 const plan = (id, t, extra = {}) => ({ id, cat: 'C', t, done: false, fecha: '', notas: '', hecho: '', fotos: [], canciones: [], ...extra });
 const vacio = (extra = {}) => ({ nombre: '', pareja: '', planes: [], fechas: [], notas: [], presupuestos: [], listas: [], ...extra });
@@ -170,4 +170,20 @@ test('un hijo sin su contenedor no se anota en la base ni se borra después', ()
   assert.ok(!('g' in a.base));
   assert.strictEqual(a.sync().subir.length, 0);
   assert.strictEqual(s.get('g').borrado, false);
+});
+
+test('un plan sembrado que se borró no lo resucita un celular con el id aleatorio de antes', () => {
+  const id = idSemilla('C', 'Ver la nieve');
+  const [a, b] = dos(vacio({ planes: [plan(id, 'Ver la nieve')] }), vacio({ planes: [plan('k3j9', 'Ver la nieve')] }));
+  a.sync(); a.S.planes = []; a.sync();
+  b.sync(); a.sync();
+  assert.strictEqual(a.S.planes.length, 0);
+  assert.strictEqual(b.S.planes.length, 0);
+});
+
+test('con cambios propios, ese plan de id aleatorio no se borra', () => {
+  const [a, b] = dos(vacio({ planes: [plan(idSemilla('C', 'Ver la nieve'), 'Ver la nieve')] }), vacio({ planes: [plan('k3j9', 'Ver la nieve', { notas: 'con abrigo' })] }));
+  a.sync(); a.S.planes = []; a.sync();
+  b.sync();
+  assert.strictEqual(b.S.planes[0].notas, 'con abrigo');
 });

@@ -692,3 +692,16 @@ test('la migración de versión rechaza escrituras viejas sin tocar la versión 
   assert.match(sql, /new\.version <> old\.version then return null/);
   assert.doesNotMatch(sql, /before insert/i);
 });
+
+test('los planes sembrados tienen el mismo id en cada instalación, sin repetir', () => {
+  const ids = () => montar().estado().planes.map(p => p.id);
+  const uno = ids();
+  assert.deepStrictEqual(ids(), uno);
+  assert.strictEqual(new Set(uno).size, uno.length);
+  assert.ok(uno.every(id => /^[\w-]{1,64}$/.test(id)));
+});
+
+test('un celular que ya tenía ids aleatorios los conserva al cargar', () => {
+  const a = montar({ datos: { ...datos(), planes: [{ id: 'k3j9x2', t: 'Salir por un helado', cat: 'Citas románticas' }] } });
+  assert.strictEqual(a.estado().planes[0].id, 'k3j9x2');
+});

@@ -13,7 +13,7 @@ const TAGS = ['De ti', 'Ideas de detalles', 'Personal'];
 
 function seed() {
   const planes = [];
-  for (const [cat, items] of Object.entries(CATS)) for (const t of items) planes.push({ id: uid(), cat, t, done: false, fecha: '', notas: '', hecho: '', fotos: [], canciones: [] });
+  for (const [cat, items] of Object.entries(CATS)) for (const t of items) planes.push({ id: idSemilla(cat, t), cat, t, done: false, fecha: '', notas: '', hecho: '', fotos: [], canciones: [] });
   return { nombre: '', pareja: '', planes, fechas: [
     { id: 'inicio', t: 'Primera salida', fecha: '' }
   ], notas: [], presupuestos: [], listas: [] };
