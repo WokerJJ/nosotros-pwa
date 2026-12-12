@@ -102,7 +102,7 @@ Las instalaciones antiguas sembraron los planes iniciales con ids aleatorios: en
 
 | # | Entrega | Estado |
 |---|---|---|
-| 1 | Esquema, políticas y pruebas de acceso | Aplicada (falta `002_version.sql`) |
+| 1 | Esquema, políticas y pruebas de acceso | Aplicada |
 | 2 | Entrar, unión y envío de texto | En código, sin probar con dos celulares |
 | 3 | Fotos | Pendiente |
 | 4 | Cambios en vivo y estado de conexión | Pendiente |
