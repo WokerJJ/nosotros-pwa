@@ -14,6 +14,7 @@ function vPlan(p) {
     (p.repite && p.done ? `<h2>Las veces</h2><div class="note">${p.veces.slice(-10).reverse().map(v => legible(v.slice(0, 10), hoyISO(), { day: 'numeric', month: 'long' })).join(' · ')}</div><div class="row"><button class="btn" data-menos="${p.id}">Quitar la última</button></div>` : '') +
     (p.notas ? `<div class="note">${esc(p.notas)}</div>` : '') +
     `<h2>Fotos</h2><div class="fotos">${p.fotos.map(f => `<button data-foto="${f}" aria-label="Ver foto"><img data-img="${f}" alt="Recuerdo de ${esc(p.t)}"></button>`).join('')}<label class="mas">${ICO.foto}Agregar<input type="file" accept="image/*" multiple id="fotos" class="sr"></label></div>` +
+    (p.fotos.length ? `<div class="row">${boton('data-enviar="1"', 'foto', 'Enviar a Drive')}</div>` : '') +
     `<h2>Canciones</h2>${listaCanciones(p.canciones)}<div class="row">${boton('data-nueva="enlace"', 'nota', 'Agregar canción')}</div>`;
 }
 
@@ -119,10 +120,28 @@ function verFoto(id) {
   d.innerHTML = `<h3 id="dlg-titulo">Recuerdo</h3><img class="grande" src="${src}" alt="Foto"><div class="row"><button class="btn" id="cerrar">Cerrar</button><button class="btn del" id="quitar">Borrar foto</button></div>`;
   d.querySelector('#cerrar').onclick = () => d.close();
   d.querySelector('#quitar').onclick = () => {
-    if (!confirm('¿Borrar esta foto?')) return;
+    if (!confirm(sesion() ? '¿Borrar esta foto? También se borra en el celular de tu pareja.' : '¿Borrar esta foto?')) return;
     const p = duenio(); p.fotos.splice(p.fotos.indexOf(id), 1); save(); borrarArchivo(id); d.close(); render();
   };
   d.showModal();
+}
+
+// Abre el menú de compartir del celular, donde está Drive. Sin ese menú, descarga las fotos.
+async function enviarFotos(p) {
+  const fotos = [];
+  for (const [i, id] of p.fotos.entries()) {
+    const b = await leerArchivo(id).catch(() => null);
+    if (b) fotos.push({ b, nombre: `${p.t.replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 40) || 'recuerdo'} ${p.hecho || p.fecha || ''} ${i + 1}.jpg`.replace(/ +/g, ' ') });
+  }
+  if (!fotos.length) return alert('Esas fotos todavía no están en este celular. Sincroniza primero.');
+  try {
+    const files = fotos.map(f => new File([f.b], f.nombre, { type: 'image/jpeg' }));
+    if (navigator.canShare?.({ files })) return await navigator.share({ files, title: p.t });
+  } catch (e) { if (e.name === 'AbortError') return; } // cerró el menú
+  for (const f of fotos) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f.b); a.download = f.nombre; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
 }
 
 // Devuelve true si el toque era de recuerdos o música.
@@ -133,6 +152,7 @@ function clicRecuerdos(t) {
   else if (plan) { planAbierto = plan.dataset.plan; render(); scrollTo(0, 0); }
   else if (lista) { listaAbierta = lista.dataset.lista; render(); }
   else if (q('[data-nueva]')) nuevaCancion();
+  else if (q('[data-enviar]')) enviarFotos(duenio());
   else if (play) { const d = duenio(); reproducir(d.canciones.find(x => x.id === play.dataset.play), d.canciones); }
   else if (quitar) {
     const d = duenio(), c = d.canciones.find(x => x.id === quitar.dataset.quitar);

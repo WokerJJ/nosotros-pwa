@@ -47,10 +47,21 @@ do $$ declare n int; begin
   assert n = 1 and (select version from elementos where id = 'p1') = 3, 'un upsert al día debe entrar';
 end $$;
 
+-- Fotos: cada quien solo en la carpeta de su pareja.
+do $$ begin
+  insert into storage.objects (bucket_id, name) values ('fotos', '11111111-1111-1111-1111-111111111111/f1.jpg');
+  assert (select count(*) from storage.objects where bucket_id = 'fotos' and name like '11111111%') = 1, 'A debe ver su foto';
+  begin
+    insert into storage.objects (bucket_id, name) values ('fotos', '22222222-2222-2222-2222-222222222222/x.jpg');
+    raise exception 'A subió a la carpeta de otra pareja';
+  exception when insufficient_privilege then null; end;
+end $$;
+
 -- C (tercero) no ve ni cambia lo de A
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}';
 do $$ declare n int; begin
   assert (select count(*) from elementos) = 0, 'un tercero ve datos ajenos';
+  assert (select count(*) from storage.objects where bucket_id = 'fotos' and name like '11111111%') = 0, 'un tercero ve fotos ajenas';
   update elementos set borrado = true;
   get diagnostics n = row_count;
   assert n = 0, 'un tercero cambió datos ajenos';

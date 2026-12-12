@@ -120,7 +120,7 @@ test('un borrado remoto no elimina un plan con fotos ni una lista con audios: qu
   const [a, b, s] = enPar({ planes: [plan('p', 'X', { canciones: [{ id: 'k', t: 'K', url: 'https://youtu.be/abc' }] })], listas: [{ id: 'l', t: 'L', canciones: [] }] });
   b.S.planes[0].fotos = ['f1'];
   b.S.listas[0].canciones = [{ id: 'au', t: 'Audio', pista: 'au1' }];
-  b.sync();
+  b.sync(); a.sync();
   a.S.planes = []; a.S.listas = [];
   a.sync();
   assert.deepStrictEqual(b.sync().sobran, []);
@@ -198,4 +198,14 @@ test('si los dos suman veces antes de sincronizar, no se pierde ninguna', () => 
   for (const c of [a, b]) assert.deepStrictEqual(c.S.planes[0].veces, ['2030-01-01#aa', '2030-01-02#bb']);
   b.S.planes[0].veces = ['2030-01-01#aa']; b.sync(); a.sync();
   assert.deepStrictEqual(a.S.planes[0].veces, ['2030-01-01#aa'], 'deshacer también viaja');
+});
+
+test('las fotos viajan como filas, y quitar una la quita en el otro', () => {
+  const [a, b] = dos(vacio({ planes: [plan('p', 'X', { fotos: ['f1', 'f2'] })] }), vacio());
+  a.sync(); b.sync(); a.sync(); b.sync();
+  assert.deepStrictEqual([...b.S.planes[0].fotos].sort(), ['f1', 'f2']);
+  a.S.planes[0].fotos = ['f2'];
+  a.sync();
+  assert.deepStrictEqual(b.sync().sobran, ['f1']);
+  assert.deepStrictEqual(b.S.planes[0].fotos, ['f2']);
 });

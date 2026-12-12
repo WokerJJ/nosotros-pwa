@@ -1,13 +1,17 @@
 // Sincronización entre los dos celulares (docs/SINCRONIZACION.md). La primera parte es lógica pura.
 'use strict';
 
-// Lo que se comparte, como filas sueltas por id. Fotos, audios y notas privadas no salen del celular.
+// Lo que se comparte, como filas sueltas por id. Los audios y las notas privadas no salen del celular.
+// De cada foto viaja una fila aquí; el archivo va aparte, al depósito privado (moverFotos).
 function aFilas(S) {
   const f = {};
   const poner = (tipo, padre_id, { id, fotos, canciones, gastos, aportes, ...datos }) => { f[id] = { id, tipo, padre_id, datos }; };
   // soloAqui: lo borró la pareja, pero aquí guarda fotos o audios.
   const conCanciones = (tipo, x) => { if (x.soloAqui) return; poner(tipo, null, x); x.canciones.filter(c => c.url).forEach(c => poner('cancion', x.id, c)); };
-  S.planes.forEach(p => conCanciones('plan', p));
+  S.planes.forEach(p => {
+    conCanciones('plan', p);
+    if (!p.soloAqui) p.fotos.forEach(id => { f[id] = { id, tipo: 'foto', padre_id: p.id, datos: {} }; });
+  });
   S.listas.forEach(l => conCanciones('lista', l));
   S.fechas.forEach(x => poner('fecha', null, x));
   S.notas.filter(n => n.vis === 'Compartida').forEach(n => poner('nota', null, n));
@@ -33,6 +37,12 @@ const hijos = (S, f) => f.tipo === 'cancion' ? [...S.planes, ...S.listas].find(x
 
 // Pone o quita una fila en S. Devuelve los archivos locales que dejan de usarse.
 function aplicar(S, f, quitar) {
+  if (f.tipo === 'foto') { // en el plan solo se guarda el id
+    const fotos = S.planes.find(x => x.id === f.padre_id)?.fotos, i = fotos ? fotos.indexOf(f.id) : -1;
+    if (quitar) return i < 0 ? [] : fotos.splice(i, 1);
+    if (fotos && i < 0) fotos.push(f.id);
+    return [];
+  }
   const arr = COLECCION[f.tipo] ? S[COLECCION[f.tipo]] : hijos(S, f);
   if (!arr) return []; // el plan o la lista que la contiene ya no existe
   const i = arr.findIndex(x => x.id === f.id);
@@ -231,6 +241,41 @@ async function subirLote(token, lote, cortada) {
   }
 }
 
+// --- fotos ---
+const SUBIDAS = 'nosotros.fotos'; // ids cuyo archivo ya está en el depósito de esta pareja
+const subidasDe = pareja => { try { const g = JSON.parse(localStorage.getItem(SUBIDAS)); return new Set(g.pareja === pareja ? g.ids : []); } catch (e) { return new Set(); } };
+const deposito = (token, ruta, opciones = {}) => fetch(`${SUPABASE}/storage/v1/object/${ruta}`, { ...opciones, headers: { apikey: CLAVE_PUBLICA, Authorization: `Bearer ${token}`, ...opciones.headers } });
+
+// Sube las fotos que faltan allá, baja las que faltan aquí y borra las que se quitaron aquí.
+// Una foto que falla no frena las demás: se intenta en la próxima sincronización.
+async function moverFotos(token, pareja, S, borradas, cortada) {
+  const subidas = subidasDe(pareja), ruta = id => `fotos/${pareja}/${id}.jpg`;
+  let bajadas = 0, pendientes = 0;
+  for (const id of borradas) {
+    try { await deposito(token, ruta(id), { method: 'DELETE' }); } catch (e) { /* queda huérfana, sin fila que la use */ }
+    subidas.delete(id);
+  }
+  for (const id of S.planes.filter(p => !p.soloAqui).flatMap(p => p.fotos)) {
+    if (cortada()) break;
+    try {
+      const aqui = await leerArchivo(id);
+      if (aqui && !subidas.has(id)) {
+        const res = await deposito(token, ruta(id), { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: aqui });
+        // Ya estar allá también vale: el depósito responde 409 (a veces dentro de un 400).
+        if (res.ok || res.status === 409 || /Duplicate|already exists/i.test(await res.text())) subidas.add(id); else pendientes++;
+      } else if (!aqui) {
+        const res = await deposito(token, `authenticated/${ruta(id)}`);
+        if (!res.ok) { pendientes++; continue; } // la pareja aún no la ha subido
+        const foto = await res.blob();
+        if (cortada()) break;
+        await guardarArchivo(id, foto); subidas.add(id); bajadas++;
+      }
+    } catch (e) { pendientes++; }
+  }
+  if (!cortada()) localStorage.setItem(SUBIDAS, JSON.stringify({ pareja, ids: [...subidas] }));
+  return { bajadas, pendientes };
+}
+
 // Baja todo, lo une con lo de este celular y sube lo que cambió.
 // `local` entrega S en el momento de unir (no antes de la red) y `aplicarUnion` lo guarda.
 async function sincronizar(local, aplicarUnion, confirmarPareja) {
@@ -269,7 +314,7 @@ async function sincronizar(local, aplicarUnion, confirmarPareja) {
   r.subir.forEach(({ id }) => { if (id in previa) ids[id] = previa[id]; else delete ids[id]; });
   const anotar = () => { localStorage.setItem(BASE, JSON.stringify({ usuario, pareja: mio.pareja_id, ids })); localStorage.setItem(PAREJA, mio.pareja_id); };
   anotar();
-  const rechazadas = new Set();
+  const rechazadas = new Set(), borradas = [];
   let subidas = 0, atrasadas = 0;
   // Primero los contenedores: si el servidor rechaza uno, sus hijos no se suben.
   for (const grupo of [filas.filter(f => !f.padre_id), filas.filter(f => f.padre_id)]) {
@@ -282,10 +327,13 @@ async function sincronizar(local, aplicarUnion, confirmarPareja) {
       atrasadas += lote.length - hechas.length - malas.length; // no se anotan: se resuelven en la próxima
       hechas.forEach(({ id }) => { if (id in r.base) ids[id] = r.base[id]; else delete ids[id]; });
       subidas += hechas.length;
+      borradas.push(...hechas.filter(f => f.tipo === 'foto' && f.borrado).map(f => f.id));
       anotar();
     }
   }
-  return { subidas, atrasadas, omitidas: grandes.length + rechazadas.size };
+  const fotos = await moverFotos(token, mio.pareja_id, r.S, borradas, cortada);
+  if (cortada()) return null;
+  return { subidas, atrasadas, omitidas: grandes.length + rechazadas.size, fotosBajadas: fotos.bajadas, fotosPendientes: fotos.pendientes };
 }
 
 if (typeof module !== 'undefined') module.exports = { aFilas, unir, firma };

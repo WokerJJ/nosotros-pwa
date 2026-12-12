@@ -809,3 +809,49 @@ test('un plan que se repite cuenta cada toque y permite quitar la última', () =
   p = a.estado().planes[0];
   assert.deepStrictEqual([p.veces.length, p.done, p.hecho], [0, false, '']);
 });
+
+test('al sincronizar sube las fotos que faltan allá y baja las que faltan aquí', async () => {
+  const llamadas = [], json = v => ({ ok: true, status: 200, text: async () => v === undefined ? '' : JSON.stringify(v) });
+  const fetch = async (url, o = {}) => {
+    if (url.includes('grant_type=password')) return json({ access_token: 't', refresh_token: 'r', expires_in: 3600, user: { id: 'u', email: 'a@prueba.test' } });
+    if (url.includes('/miembros')) return json([{ pareja_id: 'pa' }]);
+    if (url.includes('/storage/')) {
+      llamadas.push(`${o.method || 'GET'} ${url.split('/object/')[1]}`);
+      return o.method === 'POST' ? json({}) : { ok: true, status: 200, blob: async () => ({ data: 'de-ella' }) };
+    }
+    if (o.body) return json(JSON.parse(o.body).map(f => ({ id: f.id })));
+    return json([{ id: 'suya', tipo: 'foto', padre_id: 'p', datos: {}, borrado: false, version: 1 }]);
+  };
+  const d = datos();
+  d.planes = [{ id: 'p', cat: 'C', t: 'X', done: false, fecha: '', notas: '', hecho: '', fotos: ['mia'], canciones: [] }];
+  const a = montar({ datos: d, globales: { fetch, TextEncoder } });
+  a.archivos.set('mia', { data: 'mi-foto' });
+  a.ir('zona'); a.pulsar({}, 'entrar'); a.enviar({ correo: 'a@prueba.test', clave: 'solo-de-prueba' });
+  await esperar(); await esperar();
+  assert.deepStrictEqual(llamadas.sort(), ['GET authenticated/fotos/pa/suya.jpg', 'POST fotos/pa/mia.jpg']);
+  assert.deepStrictEqual(a.archivos.get('suya'), { data: 'de-ella' });
+  assert.deepStrictEqual(a.estado().planes[0].fotos.sort(), ['mia', 'suya']);
+});
+
+test('al sincronizar sube las fotos que faltan allá y baja las que faltan aquí', async () => {
+  const llamadas = [], json = v => ({ ok: true, status: 200, text: async () => v === undefined ? '' : JSON.stringify(v) });
+  const fetch = async (url, o = {}) => {
+    if (url.includes('grant_type=password')) return json({ access_token: 't', refresh_token: 'r', expires_in: 3600, user: { id: 'u', email: 'a@prueba.test' } });
+    if (url.includes('/miembros')) return json([{ pareja_id: 'pa' }]);
+    if (url.includes('/storage/')) {
+      llamadas.push(`${o.method || 'GET'} ${url.split('/object/')[1]}`);
+      return o.method === 'POST' ? json({}) : { ok: true, status: 200, blob: async () => ({ data: 'de-ella' }) };
+    }
+    if (o.body) return json(JSON.parse(o.body).map(f => ({ id: f.id })));
+    return json([{ id: 'suya', tipo: 'foto', padre_id: 'p', datos: {}, borrado: false, version: 1 }]);
+  };
+  const d = datos();
+  d.planes = [{ id: 'p', cat: 'C', t: 'X', done: false, fecha: '', notas: '', hecho: '', fotos: ['mia'], canciones: [] }];
+  const a = montar({ datos: d, globales: { fetch, TextEncoder } });
+  a.archivos.set('mia', { data: 'mi-foto' });
+  a.ir('zona'); a.pulsar({}, 'entrar'); a.enviar({ correo: 'a@prueba.test', clave: 'solo-de-prueba' });
+  await esperar(); await esperar();
+  assert.deepStrictEqual(llamadas.sort(), ['GET authenticated/fotos/pa/suya.jpg', 'POST fotos/pa/mia.jpg']);
+  assert.deepStrictEqual(a.archivos.get('suya'), { data: 'de-ella' });
+  assert.deepStrictEqual([...a.estado().planes[0].fotos].sort(), ['mia', 'suya']);
+});

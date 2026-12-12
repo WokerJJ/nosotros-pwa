@@ -1,6 +1,6 @@
 # Sincronización entre los dos celulares (diseño)
 
-Estado: texto compartido funcionando (`sync.js`, D16). `esquema.sql` y `002_version.sql` aplicados, prueba de acceso superada y los dos usuarios unidos como pareja. Falta probar con dos celulares, las fotos y los cambios en vivo.
+Estado: texto compartido funcionando (`sync.js`, D16). `esquema.sql` y `002_version.sql` aplicados, prueba de acceso superada y los dos usuarios unidos como pareja. Las fotos también se sincronizan (D18): una fila `foto` por imagen y el archivo en el depósito privado `fotos/<pareja>/<id>.jpg`; borrar una foto la borra en los dos. Falta probar con dos celulares y los cambios en vivo.
 
 ## Objetivo
 Que los dos vean y editen lo mismo, sin perder el "offline primero": la app sigue funcionando sin internet y se pone al día cuando vuelve.
