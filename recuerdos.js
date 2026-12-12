@@ -29,7 +29,7 @@ const duenio = () => tab === 'musica' ? S.listas.find(l => l.id === listaAbierta
 function pintarFotos() {
   urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
   if (!planAbierto) return;
-  document.querySelectorAll('[data-img]').forEach(img => leerArchivo(img.dataset.img).then(b => { if (b) { img.src = URL.createObjectURL(b); urls.push(img.src); } }));
+  document.querySelectorAll('[data-img]').forEach(img => leerArchivo(img.dataset.img).then(b => { if (b) { img.src = URL.createObjectURL(b); urls.push(img.src); } }).catch(() => {}));
 }
 
 let cola = [], actual = null, urlAudio = null;
