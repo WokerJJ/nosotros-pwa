@@ -49,6 +49,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 // --- fechas ---
 const hoyISO = () => iso(new Date());
+let diaPintado; // día con el que se dibujó la pantalla
 
 // --- diálogo genérico: campos [{k,label,type,opts}] ---
 function form(title, fields, v, onSave, onDel) {
@@ -76,6 +77,7 @@ function form(title, fields, v, onSave, onDel) {
 
 // --- vistas ---
 function render() {
+  diaPintado = hoyISO();
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
   $('h1').textContent = S.nombre ? `Hola, ${S.nombre} 💜` : 'Nosotros 💜';
   const ini = S.fechas.find(f => f.id === 'inicio');
@@ -215,6 +217,14 @@ function pedirNombres() {
     ponerInicio(S, o.inicio);
   });
 }
+
+// La app puede quedar abierta de un día para otro.
+document.addEventListener('visibilitychange', () => {
+  const hoy = hoyISO();
+  if (document.visibilityState === 'hidden' || hoy === diaPintado) return;
+  if (sel === diaPintado) { sel = hoy; mes = new Date(parse(hoy).getFullYear(), parse(hoy).getMonth(), 1); }
+  render();
+});
 
 // Otra pestaña guardó: se recarga para no pisar sus cambios con un estado viejo.
 addEventListener('storage', e => {

@@ -162,3 +162,12 @@ test('un cambio desde otra pestaña recarga, cierra el diálogo y redibuja', () 
   assert.strictEqual(a.estado().nombre, 'Nuevo');
   assert.match(a.$('h1').textContent, /Nuevo/);
 });
+
+test('al volver a la app en otro día se redibuja', () => {
+  const a = montar({ datos: { ...datos(), fechas: [{ id: 'inicio', t: 'Primera salida', fecha: '2030-03-01' }] } });
+  assert.strictEqual(a.$('dias').textContent, '9 días');
+  a.hoy = '2030-03-11';
+  a.oyentes.visibilitychange?.();
+  assert.strictEqual(a.$('dias').textContent, '10 días');
+  assert.strictEqual(a.ver('sel'), '2030-03-11');
+});
