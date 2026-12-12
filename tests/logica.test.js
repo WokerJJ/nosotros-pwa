@@ -22,7 +22,7 @@ test('normalizar conserva una fecha sin día en vez de romper la app', () => {
 
 test('normalizar conserva los datos válidos', () => {
   const r = L.normalizar({ ...base(), planes: [{ id: 'a1', cat: 'C', t: 'Cena', done: true, fecha: '2030-03-16', notas: 'n' }] });
-  assert.deepStrictEqual(r.planes[0], { id: 'a1', cat: 'C', t: 'Cena', done: true, fecha: '2030-03-16', notas: 'n' });
+  assert.deepStrictEqual(r.planes[0], { id: 'a1', cat: 'C', t: 'Cena', done: true, fecha: '2030-03-16', notas: 'n', hecho: '', fotos: [], canciones: [] });
 });
 
 test('mesversario ajusta al último día del mes y marca aniversarios', () => {
@@ -100,9 +100,36 @@ test('proximoMesversario: fin de mes, mismo día e inicio futuro', () => {
 test('resumenTxt describe lo ahorrado y lo que falta', () => {
   assert.strictEqual(L.resumenTxt({ total: 0, ahorrado: 0, falta: 0 }), 'Agrega los gastos para saber la meta');
   assert.strictEqual(L.resumenTxt({ total: 3000, ahorrado: 1000, falta: 2000 }), '$ 1.000 de $ 3.000 · faltan $ 2.000');
-  assert.strictEqual(L.resumenTxt({ total: 3000, ahorrado: 3000, falta: 0 }), '$ 3.000 de $ 3.000 · ¡completo! 💞');
+  assert.strictEqual(L.resumenTxt({ total: 3000, ahorrado: 3000, falta: 0 }), '$ 3.000 de $ 3.000 · ¡completo!');
 });
 
 test('resumenTxt muestra lo ahorrado aunque no haya gastos', () => {
   assert.strictEqual(L.resumenTxt({ total: 0, ahorrado: 5000, falta: 0 }), '$ 5.000 ahorrados · agrega los gastos para saber la meta');
+});
+
+test('legible muestra el año solo si no es el actual', () => {
+  assert.doesNotMatch(L.legible('2030-12-16', '2030-01-01'), /2030/);
+  assert.match(L.legible('2029-12-16', '2030-01-01'), /2029/);
+});
+
+test('enlace reconoce Spotify y YouTube y arma su reproductor', () => {
+  assert.strictEqual(L.enlace('https://open.spotify.com/intl-es/track/abc123?si=x').embed, 'https://open.spotify.com/embed/track/abc123');
+  assert.strictEqual(L.enlace('https://music.youtube.com/watch?v=dQw4w9WgXcQ&si=1').embed, 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1');
+  assert.strictEqual(L.enlace('https://youtu.be/dQw4w9WgXcQ').tipo, 'youtube');
+  assert.match(L.enlace('https://music.youtube.com/playlist?list=PL_abc-123').embed, /videoseries\?list=PL_abc-123/);
+  for (const malo of ['javascript:alert(1)', 'https://evil.com/open.spotify.com/track/a', 'http://youtu.be/dQw4w9WgXcQ', 'hola']) assert.strictEqual(L.enlace(malo), null, malo);
+});
+
+test('normalizar conserva recuerdos y listas, y descarta enlaces peligrosos', () => {
+  const r = L.normalizar({ ...base(), planes: [{ id: 'p', t: 'Cena', done: true, hecho: '2030-02-01', fotos: ['f1', '"mal'], canciones: [{ id: 'c', t: 'x', url: 'javascript:1' }, { id: 'd', t: 'y', url: 'https://youtu.be/dQw4w9WgXcQ' }] }],
+    listas: [{ id: 'l', t: 'Viaje', canciones: [{ id: 'a', t: 'audio', pista: 'au1' }] }] });
+  assert.strictEqual(r.planes[0].hecho, '2030-02-01');
+  assert.deepStrictEqual(r.planes[0].fotos, ['f1']);
+  assert.deepStrictEqual(r.planes[0].canciones.map(c => c.id), ['d']);
+  assert.strictEqual(r.listas[0].canciones[0].pista, 'au1');
+});
+
+test('un plan hecho sale en el calendario el día en que se hizo', () => {
+  const S = { fechas: [], planes: [{ id: 'p', t: 'Cena', fecha: '2030-03-20', hecho: '2030-03-05', done: true }] };
+  assert.deepStrictEqual(L.eventos(S, '2030-03-01', '2030-03-31').map(e => e.fecha), ['2030-03-05']);
 });

@@ -5,29 +5,45 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const codigo = ['logica.js', 'app.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
+const codigo = ['logica.js', 'iconos.js', 'media.js', 'recuerdos.js', 'app.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
 
 function elemento() {
   let html = '', hijos = {};
   return {
     dataset: {}, attrs: {}, textContent: '', scrollLeft: 0, open: false, enfocado: 0,
     classList: { toggle() {} },
-    get innerHTML() { return html; }, set innerHTML(v) { html = v; hijos = {}; },
+    get innerHTML() { return html; }, set innerHTML(v) { html = v; hijos = {}; this.hijosDOM = []; },
     querySelector(s) { return hijos[s] ||= elemento(); },
     setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; },
+    hijosDOM: [], append(x) { this.hijosDOM.push(x); }, insertAdjacentHTML() {}, play() { return Promise.resolve(); },
     showModal() { this.open = true; }, close() { this.open = false; this.onclose?.(); }, click() {}, focus() { this.enfocado++; }
   };
 }
 
-function montar({ datos, crudo, hoy = '2030-03-10', almacen = {} } = {}) {
+// IndexedDB en memoria: el código real de media.js corre contra un Map.
+function baseFalsa(app) {
+  const tienda = {
+    put: (v, k) => { app.archivos.set(k, v); return {}; },
+    get: k => ({ result: app.archivos.get(k) }),
+    delete: k => { app.archivos.delete(k); return {}; }
+  };
+  const db = { transaction() { const t = { objectStore: () => tienda }; setImmediate(() => t.oncomplete()); return t; } };
+  return { open() { const r = { result: db }; setImmediate(() => { if (app.sinBase) { r.error = new Error('sin base'); r.onerror(); } else r.onsuccess(); }); return r; } };
+}
+const esperar = () => new Promise(r => setTimeout(r, 20));
+
+function montar({ datos, crudo, hoy = '2030-03-10', almacen = {}, navigator = {}, globales = {} } = {}) {
   if (datos) almacen['nosotros.v1'] = JSON.stringify(datos);
   if (crudo) almacen['nosotros.v1'] = crudo;
-  const ids = {}, nav = ['planes', 'fechas', 'presu', 'zona'].map(t => Object.assign(elemento(), { dataset: { t } }));
-  const app = { controles: {}, almacen, hoy, lleno: false, respuesta: true, mensajes: [], descargas: [], oyentes: {} };
+  const ids = {}, nav = ['planes', 'fechas', 'musica', 'presu', 'zona'].map(t => Object.assign(elemento(), { dataset: { t } }));
+  const app = { controles: {}, almacen, hoy, lleno: false, respuesta: true, mensajes: [], descargas: [], oyentes: {}, archivos: new Map(), sinBase: false };
   const Reloj = class extends Date { constructor(...a) { super(...(a.length ? a : [app.hoy + 'T12:00:00'])); } };
   const $ = id => ids[id] ||= elemento();
   const ctx = vm.createContext({
-    console, Date: Reloj, scrollTo() {}, setTimeout() {}, navigator: {},
+    console, Date: Reloj, scrollTo() {}, setTimeout() {}, navigator, indexedDB: baseFalsa(app),
+    FileReader: class { readAsDataURL(b) { this.result = b.data; setImmediate(() => this.onload()); } },
+    fetch: async d => ({ blob: async () => ({ data: d }) }),
+    ...globales,
     confirm: m => { app.mensajes.push(m); return app.respuesta; }, alert: m => app.mensajes.push(m),
     Blob: class { constructor(p) { this.texto = p.join(''); } },
     URL: { createObjectURL: b => { app.descargas.push(b.texto); return 'blob:x'; }, revokeObjectURL() {} },
@@ -182,12 +198,10 @@ test('en el detalle de un presupuesto el botón + agrega un aporte y no hay otro
   assert.strictEqual(a.$('fab').attrs['aria-label'], 'Agregar');
 });
 
-test('redibujar conserva el scroll de los chips y devuelve el foco', () => {
+test('redibujar devuelve el foco al control usado', () => {
   const a = montar({ datos: datos() });
-  a.$('app').querySelector('.chips').scrollLeft = 120;
   a.ctx.document.activeElement = { id: '', dataset: { f: 'Sueños por cumplir' } };
   a.pulsar({ f: 'Sueños por cumplir' });
-  assert.strictEqual(a.$('app').querySelector('.chips').scrollLeft, 120);
   assert.strictEqual(a.controles['[data-f="Sueños por cumplir"]']?.enfocado, 1);
   a.ctx.document.activeElement = { id: 'fab', dataset: {} };
   a.ver('edit("notas")');
@@ -214,5 +228,210 @@ test('el diálogo se nombra con su título', () => {
 test('la pestaña activa se anuncia con aria-current', () => {
   const a = montar({ datos: datos() });
   a.ir('presu');
-  assert.deepStrictEqual(a.nav.map(b => b.attrs['aria-current']), [undefined, undefined, 'page', undefined]);
+  assert.deepStrictEqual(a.nav.map(b => b.attrs['aria-current']), [undefined, undefined, undefined, 'page', undefined]);
+});
+
+test('agregar varios planes de una vez, en una categoría nueva', () => {
+  const a = montar({ datos: datos() });
+  a.ver('edit("planes")');
+  a.enviar({ t: 'Ir a cine\n\n  Volar cometa ', cat: 'Citas románticas', nueva: 'Antojos' });
+  assert.deepStrictEqual(a.estado().planes.map(p => [p.t, p.cat]), [['Ir a cine', 'Antojos'], ['Volar cometa', 'Antojos']]);
+});
+
+test('marcar un plan guarda el día en que se hizo y desmarcarlo lo conserva', () => {
+  const a = montar({ datos: { ...datos(), planes: [{ id: 'p', t: 'Cena', cat: 'x' }] } });
+  const marcar = checked => a.$('app').onclick({ target: { dataset: { c: 'p' }, id: '', checked, closest: () => null } });
+  marcar(true);
+  assert.strictEqual(a.estado().planes[0].hecho, '2030-03-10');
+  marcar(false);
+  assert.strictEqual(a.estado().planes[0].hecho, '2030-03-10');
+  a.hoy = '2030-04-01';
+  marcar(true);
+  assert.strictEqual(a.estado().planes[0].hecho, '2030-03-10');
+  marcar(false);
+  assert.deepStrictEqual(a.ver('eventos(S, "2030-01-01", "2030-12-31")').length, 0, 'sin marcar, hecho no cuenta');
+});
+
+test('el calendario de otro mes no mezcla lo que viene desde hoy', () => {
+  const a = montar({ datos: { ...datos(), fechas: [{ id: 'f', t: 'Grado', fecha: '2030-03-20' }] } });
+  a.ir('fechas');
+  assert.match(a.$('app').innerHTML, /Desde hoy[\s\S]*Grado/);
+  a.pulsar({ m: '1' });
+  assert.doesNotMatch(a.$('app').innerHTML, /Desde hoy|Grado/);
+});
+
+test('en una instalación nueva se puede abrir una categoría y un plan', () => {
+  const a = montar();
+  a.pulsar({ f: 'Citas románticas' });
+  const plan = a.estado().planes[0];
+  a.pulsar({ plan: plan.id });
+  assert.match(a.$('app').innerHTML, /Fotos[\s\S]*Canciones/);
+});
+
+const conLista = () => ({ ...datos(), listas: [{ id: 'l', t: 'Nuestra', canciones: [{ id: 'c', t: 'Tema', pista: 'x1' }] }] });
+const enLista = a => { a.ir('musica'); a.pulsar({ lista: 'l' }); return a; };
+
+test('un doble toque en reproducir deja un solo audio', async () => {
+  const a = enLista(montar({ datos: conLista() }));
+  a.archivos.set('x1', { texto: 'audio' });
+  a.pulsar({ play: 'c' }); a.pulsar({ play: 'c' });
+  await esperar();
+  assert.strictEqual(a.$('player').hijosDOM.length, 1);
+});
+
+test('borrar el plan abierto vuelve a la lista y muestra el botón +', () => {
+  const a = montar({ datos: { ...datos(), planes: [{ id: 'p', t: 'Cena', cat: 'x' }] } });
+  a.pulsar({ plan: 'p' });
+  a.pulsar({ e: 'p', k: 'planes' });
+  a.$('dlg').querySelector('#del').onclick();
+  assert.strictEqual(a.ver('planAbierto'), null);
+  assert.strictEqual(a.$('fab').hidden, false);
+});
+
+test('si la lista abierta desaparece, se limpia y vuelve el botón +', () => {
+  const a = enLista(montar({ datos: conLista() }));
+  a.almacen['nosotros.v1'] = JSON.stringify(datos());
+  a.oyentes.storage({ key: 'nosotros.v1' });
+  assert.strictEqual(a.ver('listaAbierta'), null);
+  assert.strictEqual(a.$('fab').hidden, false);
+});
+
+const audio = { name: 'cancion.mp3', data: 'data:audio/mpeg;base64,AA==' };
+const subirAudios = (a, files = [audio]) => a.$('app').onchange({ target: { id: 'audios', files } });
+
+test('subir un audio lo guarda y lo anota en la lista', async () => {
+  const a = enLista(montar({ datos: conLista() }));
+  await subirAudios(a);
+  const nueva = a.estado().listas[0].canciones[1];
+  assert.strictEqual(nueva.t, 'cancion');
+  assert.ok(a.archivos.has(nueva.pista));
+});
+
+test('si el estado se recarga durante la subida, el audio queda en la lista actual', async () => {
+  const a = enLista(montar({ datos: conLista() }));
+  const p = subirAudios(a);
+  a.almacen['nosotros.v1'] = JSON.stringify(conLista());
+  a.oyentes.storage({ key: 'nosotros.v1' });
+  await p;
+  assert.strictEqual(a.estado().listas[0].canciones.length, 2);
+});
+
+test('si la lista se borra durante la subida, se borra el archivo y se avisa', async () => {
+  const a = enLista(montar({ datos: conLista() }));
+  const p = subirAudios(a);
+  a.almacen['nosotros.v1'] = JSON.stringify(datos());
+  a.oyentes.storage({ key: 'nosotros.v1' });
+  await p;
+  assert.strictEqual(a.archivos.size, 0);
+  assert.match(a.mensajes.join(), /ya no existe/);
+});
+
+const foto = 'data:image/jpeg;base64,AA==';
+const conFotos = fotos => ({ ...datos(), planes: [{ id: 'p', t: 'Cena', cat: 'x', fotos }] });
+
+test('exportar e importar conserva las fotos', async () => {
+  const a = montar({ datos: conFotos(['f1']) });
+  a.archivos.set('f1', { data: foto });
+  await a.ver('exportar()');
+  const copia = JSON.parse(a.descargas[0]);
+  const b = montar({ datos: datos() });
+  await importar(b, copia); await esperar();
+  assert.deepStrictEqual(b.estado().planes[0].fotos, ['f1']);
+  assert.strictEqual(b.archivos.get('f1').data, foto);
+});
+
+test('exportar avisa las fotos que faltan y cuando no se puede leer', async () => {
+  const a = montar({ datos: conFotos(['perdida']) });
+  await a.ver('exportar()');
+  assert.match(a.mensajes.join(), /sin 1 foto/);
+  a.sinBase = true; a.mensajes.length = 0;
+  const b = montar({ datos: conFotos(['f1']) });
+  b.sinBase = true;
+  await b.ver('exportar()');
+  assert.match(b.mensajes.join(), /No se pudo exportar/);
+  assert.strictEqual(b.descargas.length, 0);
+});
+
+test('borrar un plan borra sus fotos guardadas', async () => {
+  const a = montar({ datos: conFotos(['f1']) });
+  a.archivos.set('f1', { data: foto });
+  a.pulsar({ e: 'p', k: 'planes' });
+  a.$('dlg').querySelector('#del').onclick();
+  await esperar();
+  assert.strictEqual(a.archivos.size, 0);
+});
+
+test('al guardar el primer archivo se pide almacenamiento persistente y se avisa si lo niegan', async () => {
+  let pedidos = 0;
+  const a = enLista(montar({ datos: conLista(), navigator: { storage: { persisted: async () => false, persist: async () => { pedidos++; return false; } } } }));
+  await subirAudios(a, [audio, audio]); await subirAudios(a); await esperar();
+  assert.strictEqual(pedidos, 1);
+  assert.strictEqual(a.mensajes.filter(m => /puede borrar/.test(m)).length, 1);
+});
+
+test('los conteos al importar incluyen listas, fotos y canciones', async () => {
+  const d = { ...conLista(), planes: [{ id: 'p', t: 'x', fotos: ['f1', 'f2'], canciones: [{ id: 'k', t: 'y', pista: 'x2' }] }] };
+  const a = montar({ datos: d });
+  a.respuesta = false;
+  await importar(a, datos());
+  assert.match(a.mensajes[0], /Ahora: .*listas 1 · fotos 2 · canciones 2/);
+  assert.match(a.mensajes[0], /Archivo: .*listas 0 · fotos 0 · canciones 0/);
+});
+
+test('una foto dañada no impide restaurar las demás', async () => {
+  const a = montar({ datos: datos(), globales: { fetch: async d => { if (d.endsWith('mala')) throw new Error('dañada'); return { blob: async () => ({ data: d }) }; } } });
+  await importar(a, { ...conFotos(['f1', 'f2']), archivos: { f1: 'data:image/jpeg;base64,mala', f2: foto } });
+  await esperar();
+  assert.deepStrictEqual([...a.archivos.keys()], ['f2']);
+  assert.match(a.mensajes.join(), /No se pudo restaurar 1 foto/);
+});
+
+test('importar conserva los audios que usa el respaldo descargable', async () => {
+  const a = montar({ datos: conLista() });
+  a.archivos.set('x1', { texto: 'audio' });
+  await importar(a, datos()); await esperar();
+  assert.ok(a.archivos.has('x1'));
+});
+
+test('si IndexedDB falla una vez, el siguiente intento vuelve a abrirla', async () => {
+  const a = montar({ datos: datos() });
+  a.sinBase = true;
+  await assert.rejects(a.ver('leerArchivo("x")'), /sin base/);
+  a.sinBase = false;
+  a.archivos.set('x', 1);
+  assert.strictEqual(await a.ver('leerArchivo("x")'), 1);
+});
+
+test('con el reproductor abierto el botón + sigue visible, sobre su altura', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'estilos.css'), 'utf8');
+  assert.doesNotMatch(css, /#player:not\(\[hidden\]\)\) \.fab\{display:none\}/);
+  assert.match(css, /#player:not\(\[hidden\]\)\) \.fab\{bottom:calc\([^}]*var\(--player/);
+  let medir, alto;
+  const a = montar({ datos: datos(), globales: { ResizeObserver: class { constructor(f) { medir = f; } observe() {} } } });
+  a.ctx.document.documentElement = { style: { setProperty: (k, v) => { alto = [k, v]; } } };
+  a.$('player').offsetHeight = 235;
+  medir();
+  assert.deepStrictEqual(alto, ['--player', '235px']);
+});
+
+test('los contadores de fotos y canciones se leen con texto', () => {
+  const a = montar({ datos: { ...datos(), planes: [{ id: 'p', t: 'x', cat: 'c', fotos: ['f1', 'f2'], canciones: [{ id: 'k', t: 'y', pista: 'x2' }] }] } });
+  a.pulsar({ f: 'c' });
+  assert.match(a.$('app').innerHTML, /2<span class="sr"> fotos<\/span>[\s\S]*1<span class="sr"> canción<\/span>/);
+});
+
+test('la interfaz usa iconos en vez de emojis', () => {
+  const a = montar({ datos: { ...datos(), notas: [{ id: 'n', t: 'a', vis: 'Compartida' }, { id: 'm', t: 'b' }], presupuestos: [{ id: 'v', t: 'V', tipo: 'Viaje', gastos: [{ id: 'g', t: 'g', valor: 1 }], aportes: [{ id: 'a', quien: 'Ana', valor: 1 }] }] } });
+  const pantallas = [a.$('h1').textContent];
+  for (const tab of ['presu', 'zona']) { a.ir(tab); pantallas.push(a.$('app').innerHTML); }
+  pantallas.push(montar({ crudo: '{roto' }).$('app').innerHTML, fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'));
+  for (const h of pantallas) assert.doesNotMatch(h, /\p{Emoji_Presentation}|\u26A0/u);
+});
+
+test('una categoría llamada "Todas" se puede abrir', () => {
+  const a = montar({ datos: { ...datos(), planes: [{ id: 'p', t: 'Cena', cat: 'Todas' }] } });
+  a.pulsar({ f: 'Todas' });
+  assert.match(a.$('app').innerHTML, /data-plan="p"/);
+  a.pulsar({ cats: '1' });
+  assert.match(a.$('app').innerHTML, /class="cats"/);
 });

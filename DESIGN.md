@@ -25,7 +25,7 @@ La app es el cielo nocturno de los dos: fondo **negro** (él), nebulosas **morad
 | Token | Valor | Uso |
 |---|---|---|
 | `--bg` | `#09060e` | Negro del cielo |
-| `--morado` | `#7c3aed` | Rellenos: botones principales, chips activos (con texto `--tx`) |
+| `--morado` | `#7c3aed` | Rellenos: botones principales (con texto `--tx`) |
 | `--lila` | `#c4a7ff` | Morado para **texto** sobre oscuro: títulos, enlaces |
 | `--rosa` | `#ff8fc7` | Acento: plan hecho, mesversario, foco, pestaña activa |
 | `--noche` | `#2a0a1c` | Texto sobre rosa |
@@ -44,12 +44,12 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 
 ## 4. Tipografía
 - `system-ui, sans-serif`. Sin fuentes web.
-- Cuerpo 16/1.4 · título app 20 (700) · contador de días 34 (800, degradado lila→rosa) · título de sección 15 (600, `--lila`) · subtexto 13 · botones 15 · chips 14.
+- Cuerpo 16/1.4 · título app 20 (700) · contador de días 34 (800, degradado lila→rosa) · título de sección 15 (600, `--lila`) · subtexto 13 · botones 15.
 - Ítems 500, resto 400. Texto del usuario: `overflow-wrap:anywhere`.
 
 ## 5. Espaciado y forma
 - Escala: 2, 4, 6, 8, 10, 12, 14, 16, 18.
-- Radios: tarjetas 16 · botones y campos 12 · chips pastilla · diálogos 20 · botón + círculo.
+- Radios: tarjetas 16 · botones y campos 12 · diálogos 20 · botón + círculo.
 - Ancho máx. 640 px, padding lateral 14 px.
 - Objetivo táctil mínimo: token `--toque: 44px`.
 - Sombra solo en el botón +; el resto se separa con borde.
@@ -62,23 +62,25 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 - **Jerarquía de botones:** una sola acción rellena (`--morado`) por vista; secundaria tonal (morado al 35 % sobre `--bg`) o con borde; terciaria solo texto (volver, Editar, Nosotros dos, Cancelar, Borrar). En un presupuesto, la principal es el botón +, que agrega un aporte (no hay un "+ Aporte" aparte que compita); "+ Gasto" es tonal.
 - **Movimiento:** hover aclara y la pulsación encoge a 0,97 (120–160 ms, `cubic-bezier(.2,0,0,1)`), solo sin preferencia de movimiento reducido.
 - **Barra de progreso:** 8 px, relleno degradado morado→rosa, "N de M planes hechos".
-- **Chips:** scroll horizontal, alto 44; activo = morado sólido y `aria-pressed`.
+- **Categorías:** ver §10a (reemplazan a los chips).
 - **Tarjeta (`.it`):** `--sf`, borde `--bd`; el texto es un `<button>` que abre la edición.
 - **Corazón-casilla:** checkbox de 44×44 que muestra ♡ lila; marcado, ♥ rosa. Hecho = tachado + ♥ (no depende solo del color).
-- **Calendario:** cabecera `‹ mes año ›`; semana desde lunes; celdas de 44 px de alto como mínimo. Hoy = borde rosa; seleccionado = relleno morado. Marcas bajo el número: ♥ mesversario (rosa), ● fecha (lila), ◆ plan (texto). La forma distingue el tipo y hay leyenda. Debajo: lista del día y "Lo que viene" (60 días).
+- **Calendario:** cabecera `‹ mes año ›`; semana desde lunes; celdas de 44 px de alto como mínimo. Hoy = borde rosa; seleccionado = relleno morado. Marcas bajo el número: ♥ mesversario (rosa), ● fecha (lila), ◆ plan (texto). La forma distingue el tipo y hay leyenda. Debajo: lista del día y, en el mes actual, "Desde hoy"; en otro mes, lo de ese mes.
 - **Frasco (presupuesto):** frasco de 56×72 con tapa, se llena de abajo arriba (degradado rosa→morado) según ahorrado/total, con el porcentaje. Tarjeta: nombre, tipo, "ahorrado de total" y cuánto falta. Con aportes y sin gastos muestra lo ahorrado.
 - **Detalle de presupuesto:** frasco, lista de gastos previstos, lista de aportes (quién y cuánto) y botón "+ Gasto"; los aportes se agregan con el botón +.
 - **Primer uso:** diálogo "¿Quiénes son?" con tu nombre, el de tu pareja y la primera salida (opcional). Se edita en Mi zona con "Nosotros dos". Sin primera salida, el encabezado no muestra contador ni mesversario.
 - **Datos ilegibles:** aviso (`.note`) arriba con "Descargar copia dañada"; el botón sigue disponible en Mi zona.
-- **Importar copia:** la confirmación muestra los conteos actuales y los del archivo; antes de reemplazar se guarda un respaldo, descargable en Mi zona ("Descargar respaldo previo").
+- **Importar copia:** la confirmación muestra los conteos actuales y los del archivo (incluidas listas, fotos y canciones); una foto que falle no impide restaurar las demás y se avisa cuántas faltaron; los audios no se borran, porque el respaldo previo los usa; antes de reemplazar se guarda un respaldo, descargable en Mi zona ("Descargar respaldo previo").
+- **Exportar copia:** si no se puede leer, se avisa y no se descarga; si faltan fotos en el celular, la copia se descarga y se avisa cuántas.
+- **Almacenamiento:** al guardar el primer archivo se pide persistencia al navegador; si la niega, un aviso lo explica.
 - **Botón +:** 56 px, abajo a la derecha; su acción depende de la pestaña; dentro de un presupuesto agrega un aporte.
-- **Navegación:** 📝 Planes · 📅 Calendario · 🫙 Presupuestos · 🔒 Mi zona. Activa = rosa y 600.
+- **Navegación:** Planes · Calendario · Música · Ahorros · Mi zona, con iconos de `iconos.js`. Activa = rosa y 600. "Ahorros" es el nombre corto de presupuestos.
 - **Diálogos:** `<dialog>` nativo; Guardar / Cancelar / Borrar. Un dato no válido deja el diálogo abierto con el motivo en `--del` encima de los botones.
-- **Etiqueta de visibilidad:** "🔒 Privada" (borde `--bd`) o "💞 Compartida" (borde rosa).
+- **Etiqueta de visibilidad:** candado + "Privada" (borde `--bd`) o corazón + "Compartida" (borde rosa).
 - **Nota informativa (`.note`)** y **estado vacío** amable, nunca pantalla en blanco.
 
 ## 7. Iconografía
-Emojis nativos. Icono de la app: corazón blanco sobre morado, maskable.
+Iconos Phosphor duotone (D13); tampoco hay emojis en el saludo ni en los avisos. Icono de la app: corazón blanco sobre morado, maskable.
 
 ## 8. Voz y textos
 Cercana, breve, sin culpa. Confirmar solo acciones destructivas. Fechas legibles: "5 mar · en 4 días". Dinero en pesos colombianos sin decimales ("$ 1.500.000").
@@ -86,13 +88,23 @@ Cercana, breve, sin culpa. Confirmar solo acciones destructivas. Fechas legibles
 ## 9. Accesibilidad
 Objetivos ≥ 44 px, `lang="es"`, etiquetas en los inputs, foco visible (contorno rosa), no depender solo del color, las marcas ♥ ● ◆ llevan su nombre en texto solo para lector de pantalla (`.sr`), `prefers-reduced-motion` desactiva transiciones.
 
+## 10a. Recuerdos, música y categorías
+- **Iconos:** Phosphor (MIT) en estilo *duotone*, copiados como SVG en `iconos.js` (solo los usados). Toman el color del texto. Reemplazan los emojis de la interfaz (D13).
+- **Categorías como constelaciones:** rejilla de 2 columnas. Cada tarjeta: icono, nombre, "hechos/total" y barra fina. Tocarla abre sus planes; "‹ Categorías" vuelve.
+- **Detalle del plan:** corazón, título, notas, "Lo hicimos el 3 de marzo de 2027", rejilla de fotos (3 columnas, radio 12) y canciones. Botón "Editar".
+- **Fotos:** se reducen a 1280 px y se guardan en IndexedDB; van incluidas en la copia exportada.
+- **Música (pestaña):** listas propias. Cada canción es un enlace de Spotify o YouTube / YouTube Music (necesita internet, reproductor oficial incrustado) o un audio del celular (funciona sin internet y pasa solo a la siguiente).
+- **Reproductor:** fijo sobre la navegación, no se detiene al cambiar de pestaña. El botón + sigue visible y se sube por encima según la altura del reproductor. Nada de Spotify o YouTube se carga hasta tocar reproducir. Los audios no van en la copia exportada.
+- **Calendario:** en el mes actual se muestra "Desde hoy"; en otro mes, lo de ese mes. Las fechas de otro año muestran el año. Un plan hecho aparece el día en que se hizo.
+- **Agregar planes:** uno o varios (uno por línea), con categoría existente o nueva.
+
 ## 10. Decisiones registradas
 | # | Decisión | Motivo |
 |---|---|---|
 | D1 | ~~PWA de un solo archivo~~ (ver D8) | — |
 | D2 | Datos en `localStorage` (`nosotros.v1`) con exportar/importar JSON | Simple; el respaldo cubre la pérdida |
 | D3 | ~~Violeta único como acento~~ (ver D9) | — |
-| D4 | Emojis en vez de iconos SVG | Cero assets |
+| D4 | ~~Emojis en vez de iconos SVG~~ (ver D13) | — |
 | D5 | "Mi zona" por dispositivo | Espacio propio; lo compartido llega con sincronización |
 | D6 | Sin rastreo de ubicación ni datos de salud | La app es para planear, no para controlar |
 | D7 | Android primero, solo la pareja | Se generaliza solo si funciona |
@@ -101,10 +113,11 @@ Objetivos ≥ 44 px, `lang="es"`, etiquetas en los inputs, foco visible (contorn
 | D10 | Mesversarios calculados, no guardados | No se desactualizan ni se duplican |
 | D11 | Presupuesto = gastos previstos + aportes; en este celular | Deja ver total, ahorrado y faltante; es un registro, no mueve dinero |
 | D12 | Cada nota es privada (por defecto) o compartida | Transparencia; "compartida" solo la marca hasta que haya sincronización |
+| D13 | Iconos Phosphor duotone en vez de emojis (reemplaza D4) | Aspecto propio y coherente; sin dependencia en ejecución |
+| D14 | Fotos y audios en IndexedDB; canciones en línea solo por enlace | `localStorage` no alcanza; no se descarga contenido de Spotify ni YouTube |
 
 ## 11. Pendientes
 - Sincronización entre los dos (etapa 3).
-- Recuerdos: rejilla de fotos de 3 columnas.
 - Mapa (Leaflet + OpenStreetMap) con pines morados.
 
 ## 12. Cómo cambiar el diseño

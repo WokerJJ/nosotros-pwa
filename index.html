@@ -10,17 +10,22 @@
 <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
-<header><h1 id="h1">Nosotros 💜</h1><strong id="dias"></strong><p id="sub"></p></header>
+<header><h1 id="h1">Nosotros</h1><strong id="dias"></strong><p id="sub"></p></header>
 <main id="app"></main>
 <button class="fab" id="fab" aria-label="Agregar">+</button>
+<div id="player" hidden></div>
 <nav id="nav">
-  <button data-t="planes"><span>📝</span>Planes</button>
-  <button data-t="fechas"><span>📅</span>Calendario</button>
-  <button data-t="presu"><span>🫙</span>Presupuestos</button>
-  <button data-t="zona"><span>🔒</span>Mi zona</button>
+  <button data-t="planes"></button>
+  <button data-t="fechas"></button>
+  <button data-t="musica"></button>
+  <button data-t="presu"></button>
+  <button data-t="zona"></button>
 </nav>
 <dialog id="dlg" aria-labelledby="dlg-titulo"></dialog>
 <script src="logica.js"></script>
+<script src="iconos.js"></script>
+<script src="media.js"></script>
+<script src="recuerdos.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
