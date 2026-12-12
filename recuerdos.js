@@ -32,8 +32,9 @@ function pintarFotos() {
   document.querySelectorAll('[data-img]').forEach(img => leerArchivo(img.dataset.img).then(b => { if (b) { img.src = URL.createObjectURL(b); urls.push(img.src); } }).catch(() => {}));
 }
 
-let cola = [], actual = null, urlAudio = null;
+let cola = [], actual = null, urlAudio = null, turno = 0; // turno: solo el último toque llega a sonar
 async function reproducir(c, todas) {
+  const mio = ++turno;
   cola = todas; actual = c;
   const caja = $('player');
   if (urlAudio) { URL.revokeObjectURL(urlAudio); urlAudio = null; }
@@ -45,7 +46,7 @@ async function reproducir(c, todas) {
     return;
   }
   const blob = await leerArchivo(c.pista);
-  if (actual !== c) return;
+  if (mio !== turno) return;
   if (!blob) return alert('Ese audio ya no está en este celular.');
   const a = document.createElement('audio'); a.controls = true; a.src = urlAudio = URL.createObjectURL(blob);
   a.onended = () => { const sig = cola.slice(cola.indexOf(c) + 1).find(x => x.pista); if (sig) reproducir(sig, cola); };
@@ -53,7 +54,7 @@ async function reproducir(c, todas) {
   if (navigator.mediaSession) navigator.mediaSession.metadata = new MediaMetadata({ title: c.t, artist: 'Nosotros' });
 }
 function cerrarReproductor() {
-  actual = null; $('player').innerHTML = ''; $('player').hidden = true;
+  turno++; actual = null; $('player').innerHTML = ''; $('player').hidden = true;
   if (urlAudio) { URL.revokeObjectURL(urlAudio); urlAudio = null; }
 }
 

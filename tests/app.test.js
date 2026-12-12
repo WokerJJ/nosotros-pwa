@@ -12,22 +12,38 @@ function elemento() {
   return {
     dataset: {}, attrs: {}, textContent: '', scrollLeft: 0, open: false, enfocado: 0,
     classList: { toggle() {} },
-    get innerHTML() { return html; }, set innerHTML(v) { html = v; hijos = {}; },
+    get innerHTML() { return html; }, set innerHTML(v) { html = v; hijos = {}; this.hijosDOM = []; },
     querySelector(s) { return hijos[s] ||= elemento(); },
     setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; },
+    hijosDOM: [], append(x) { this.hijosDOM.push(x); }, insertAdjacentHTML() {}, play() { return Promise.resolve(); },
     showModal() { this.open = true; }, close() { this.open = false; this.onclose?.(); }, click() {}, focus() { this.enfocado++; }
   };
 }
 
-function montar({ datos, crudo, hoy = '2030-03-10', almacen = {} } = {}) {
+// IndexedDB en memoria: el código real de media.js corre contra un Map.
+function baseFalsa(app) {
+  const tienda = {
+    put: (v, k) => { app.archivos.set(k, v); return {}; },
+    get: k => ({ result: app.archivos.get(k) }),
+    delete: k => { app.archivos.delete(k); return {}; }
+  };
+  const db = { transaction() { const t = { objectStore: () => tienda }; setImmediate(() => t.oncomplete()); return t; } };
+  return { open() { const r = { result: db }; setImmediate(() => { if (app.sinBase) { r.error = new Error('sin base'); r.onerror(); } else r.onsuccess(); }); return r; } };
+}
+const esperar = () => new Promise(r => setTimeout(r, 20));
+
+function montar({ datos, crudo, hoy = '2030-03-10', almacen = {}, navigator = {}, globales = {} } = {}) {
   if (datos) almacen['nosotros.v1'] = JSON.stringify(datos);
   if (crudo) almacen['nosotros.v1'] = crudo;
   const ids = {}, nav = ['planes', 'fechas', 'musica', 'presu', 'zona'].map(t => Object.assign(elemento(), { dataset: { t } }));
-  const app = { controles: {}, almacen, hoy, lleno: false, respuesta: true, mensajes: [], descargas: [], oyentes: {} };
+  const app = { controles: {}, almacen, hoy, lleno: false, respuesta: true, mensajes: [], descargas: [], oyentes: {}, archivos: new Map(), sinBase: false };
   const Reloj = class extends Date { constructor(...a) { super(...(a.length ? a : [app.hoy + 'T12:00:00'])); } };
   const $ = id => ids[id] ||= elemento();
   const ctx = vm.createContext({
-    console, Date: Reloj, scrollTo() {}, setTimeout() {}, navigator: {},
+    console, Date: Reloj, scrollTo() {}, setTimeout() {}, navigator, indexedDB: baseFalsa(app),
+    FileReader: class { readAsDataURL(b) { this.result = b.data; setImmediate(() => this.onload()); } },
+    fetch: async d => ({ blob: async () => ({ data: d }) }),
+    ...globales,
     confirm: m => { app.mensajes.push(m); return app.respuesta; }, alert: m => app.mensajes.push(m),
     Blob: class { constructor(p) { this.texto = p.join(''); } },
     URL: { createObjectURL: b => { app.descargas.push(b.texto); return 'blob:x'; }, revokeObjectURL() {} },
@@ -245,4 +261,15 @@ test('en una instalación nueva se puede abrir una categoría y un plan', () => 
   const plan = a.estado().planes[0];
   a.pulsar({ plan: plan.id });
   assert.match(a.$('app').innerHTML, /Fotos[\s\S]*Canciones/);
+});
+
+const conLista = () => ({ ...datos(), listas: [{ id: 'l', t: 'Nuestra', canciones: [{ id: 'c', t: 'Tema', pista: 'x1' }] }] });
+const enLista = a => { a.ir('musica'); a.pulsar({ lista: 'l' }); return a; };
+
+test('un doble toque en reproducir deja un solo audio', async () => {
+  const a = enLista(montar({ datos: conLista() }));
+  a.archivos.set('x1', { texto: 'audio' });
+  a.pulsar({ play: 'c' }); a.pulsar({ play: 'c' });
+  await esperar();
+  assert.strictEqual(a.$('player').hijosDOM.length, 1);
 });
