@@ -401,3 +401,15 @@ test('si IndexedDB falla una vez, el siguiente intento vuelve a abrirla', async 
   a.archivos.set('x', 1);
   assert.strictEqual(await a.ver('leerArchivo("x")'), 1);
 });
+
+test('con el reproductor abierto el botón + sigue visible, sobre su altura', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'estilos.css'), 'utf8');
+  assert.doesNotMatch(css, /#player:not\(\[hidden\]\)\) \.fab\{display:none\}/);
+  assert.match(css, /#player:not\(\[hidden\]\)\) \.fab\{bottom:calc\([^}]*var\(--player/);
+  let medir, alto;
+  const a = montar({ datos: datos(), globales: { ResizeObserver: class { constructor(f) { medir = f; } observe() {} } } });
+  a.ctx.document.documentElement = { style: { setProperty: (k, v) => { alto = [k, v]; } } };
+  a.$('player').offsetHeight = 235;
+  medir();
+  assert.deepStrictEqual(alto, ['--player', '235px']);
+});

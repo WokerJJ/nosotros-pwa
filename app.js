@@ -252,6 +252,8 @@ async function restaurarFotos(archivos) {
   render();
   if (fallas) alert(`No se pudo restaurar ${fallas} foto${fallas === 1 ? '' : 's'} de la copia.`);
 }
+// El botón + se sube según lo que mida el reproductor (audio, Spotify y YouTube difieren).
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => document.documentElement.style.setProperty('--player', $('player').offsetHeight + 'px')).observe($('player'));
 $('player').onclick = e => { if (e.target.closest('[data-cerrar]')) cerrarReproductor(); };
 $('fab').onclick = () => tab === 'musica' ? edit('listas') : tab === 'presu' && S.presupuestos.some(p => p.id === abierto) ? mover('aportes') : edit({ planes: 'planes', fechas: 'fechas', presu: 'presupuestos', zona: 'notas' }[tab], undefined, tab === 'fechas' ? { fecha: sel } : {});
 $('nav').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; abierto = planAbierto = listaAbierta = null; filtro = 'Todas'; render(); scrollTo(0, 0); } };

@@ -94,7 +94,7 @@ Objetivos ≥ 44 px, `lang="es"`, etiquetas en los inputs, foco visible (contorn
 - **Detalle del plan:** corazón, título, notas, "Lo hicimos el 3 de marzo de 2027", rejilla de fotos (3 columnas, radio 12) y canciones. Botón "Editar".
 - **Fotos:** se reducen a 1280 px y se guardan en IndexedDB; van incluidas en la copia exportada.
 - **Música (pestaña):** listas propias. Cada canción es un enlace de Spotify o YouTube / YouTube Music (necesita internet, reproductor oficial incrustado) o un audio del celular (funciona sin internet y pasa solo a la siguiente).
-- **Reproductor:** fijo sobre la navegación, no se detiene al cambiar de pestaña. Nada de Spotify o YouTube se carga hasta tocar reproducir. Los audios no van en la copia exportada.
+- **Reproductor:** fijo sobre la navegación, no se detiene al cambiar de pestaña. El botón + sigue visible y se sube por encima según la altura del reproductor. Nada de Spotify o YouTube se carga hasta tocar reproducir. Los audios no van en la copia exportada.
 - **Calendario:** en el mes actual se muestra "Desde hoy"; en otro mes, lo de ese mes. Las fechas de otro año muestran el año. Un plan hecho aparece el día en que se hizo.
 - **Agregar planes:** uno o varios (uno por línea), con categoría existente o nueva.
 
