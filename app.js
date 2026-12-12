@@ -85,6 +85,7 @@ function render() {
   $('dias').textContent = hay ? `${n} día${n === 1 ? '' : 's'}` : '';
   $('sub').textContent = hay ? `desde nuestra primera salida · mesversario ${cuando(proximoMesversario(ini.fecha, hoyISO()) ?? 0)}` : '';
   const aviso = danado ? `<div class="note" role="alert">⚠️ No pudimos leer tus datos guardados. Apartamos una copia sin cambios: descárgala antes de seguir.<div class="row">${botonRoto}</div></div>` : '';
+  $('fab').setAttribute('aria-label', tab === 'presu' && S.presupuestos.some(p => p.id === abierto) ? 'Agregar aporte' : 'Agregar');
   $('app').innerHTML = aviso + { planes: vPlanes, fechas: vFechas, presu: vPresu, zona: vZona }[tab]();
 }
 function vPlanes() {
@@ -138,8 +139,8 @@ function vPresu() {
   const filas = (arr, kind, nombre) => arr.length ? arr.map(x => `<div class="it"><button class="t" data-x="${x.id}" data-k="${kind}"><b>${esc(x[nombre])}</b><small>${pesos(x.valor)}</small></button></div>`).join('') : '<div class="empty">Nada todavía.</div>';
   const r = resumen(p);
   return `<button class="btn" id="volver">‹ Presupuestos</button><div class="detalle">${frasco(r.pct)}<div><h2>${esc(p.t)}</h2><small>${esc(p.tipo)} · ${resumenTxt(r)}</small></div></div>` +
-    `<div class="row"><button class="btn main" data-n="gastos">+ Gasto</button><button class="btn main" data-n="aportes">+ Aporte</button><button class="btn" data-e="${p.id}" data-k="presupuestos">Editar</button></div>` +
-    `<h2>Gastos previstos</h2>${filas(p.gastos, 'gastos', 't')}<h2>Aportes</h2>${filas(p.aportes, 'aportes', 'quien')}`;
+    `<div class="row"><button class="btn main" data-n="gastos">+ Gasto</button><button class="btn" data-e="${p.id}" data-k="presupuestos">Editar</button></div>` +
+    `<h2>Gastos previstos</h2>${filas(p.gastos, 'gastos', 't')}<h2>Aportes</h2>${p.aportes.length ? filas(p.aportes, 'aportes', 'quien') : '<div class="empty">Toca + para agregar un aporte.</div>'}`;
 }
 // Diálogo para un gasto o un aporte dentro del presupuesto abierto.
 function mover(kind, id) {
@@ -204,7 +205,7 @@ $('app').onchange = e => {
     S = n; abierto = null; render();
   }).catch(() => alert('Archivo no válido'));
 };
-$('fab').onclick = () => tab === 'presu' && S.presupuestos.some(p => p.id === abierto) ? mover('gastos') : edit({ planes: 'planes', fechas: 'fechas', presu: 'presupuestos', zona: 'notas' }[tab], undefined, tab === 'fechas' ? { fecha: sel } : {});
+$('fab').onclick = () => tab === 'presu' && S.presupuestos.some(p => p.id === abierto) ? mover('aportes') : edit({ planes: 'planes', fechas: 'fechas', presu: 'presupuestos', zona: 'notas' }[tab], undefined, tab === 'fechas' ? { fecha: sel } : {});
 $('nav').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; abierto = null; render(); scrollTo(0, 0); } };
 function pedirNombres() {
   const ini = S.fechas.find(f => f.id === 'inicio');

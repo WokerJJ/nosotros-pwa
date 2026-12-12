@@ -171,3 +171,13 @@ test('al volver a la app en otro día se redibuja', () => {
   assert.strictEqual(a.$('dias').textContent, '10 días');
   assert.strictEqual(a.ver('sel'), '2030-03-11');
 });
+
+test('en el detalle de un presupuesto el botón + agrega un aporte y no hay otro igual', () => {
+  const a = enDetalle();
+  assert.doesNotMatch(a.$('app').innerHTML, /data-n="aportes"/);
+  assert.strictEqual(a.$('fab').attrs['aria-label'], 'Agregar aporte');
+  a.$('fab').onclick();
+  assert.match(a.$('dlg').innerHTML, /<h3[^>]*>Aporte</);
+  a.ir('planes');
+  assert.strictEqual(a.$('fab').attrs['aria-label'], 'Agregar');
+});
