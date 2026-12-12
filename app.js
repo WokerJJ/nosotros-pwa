@@ -235,10 +235,12 @@ $('app').onchange = e => {
   if (id !== 'file' || !files[0]) return;
   files[0].text().then(tx => {
     const copia = JSON.parse(tx), n = normalizar(copia);
-    if (!confirm(`Esto reemplaza los datos de este celular.\nAhora: ${conteos(S)}\nArchivo: ${conteos(n)}\n¿Continuar?`)) return;
+    const compartida = sesion() ? '\nAl sincronizar, lo del archivo gana también en el celular de tu pareja.' : '';
+    if (!confirm(`Esto reemplaza los datos de este celular.\nAhora: ${conteos(S)}\nArchivo: ${conteos(n)}${compartida}\n¿Continuar?`)) return;
+    [...n.planes, ...n.listas].forEach(x => delete x.soloAqui); // restaurar vuelve a compartirlo
     try { apartar(RESPALDO, JSON.stringify(S)); localStorage.setItem(KEY, JSON.stringify(n)); }
     catch (err) { alert('No se pudo guardar (¿sin espacio?). No se cambió nada.'); return; }
-    localStorage.removeItem('nosotros.base'); // una copia vieja no debe borrar lo nuevo del otro celular
+    try { restaurar(n); } catch (err) { localStorage.removeItem('nosotros.base'); }
     S = n; abierto = planAbierto = listaAbierta = null; render();
     restaurarFotos(copia.archivos);
   }).catch(() => alert('Archivo no válido'));
@@ -314,6 +316,7 @@ document.addEventListener('visibilitychange', () => {
 // Otra pestaña guardó: se recarga para no pisar sus cambios con un estado viejo.
 addEventListener('storage', e => {
   if (e.key !== KEY && e.key !== null) return;
+  cortar();
   $('dlg').close(); S = load(); render();
 });
 

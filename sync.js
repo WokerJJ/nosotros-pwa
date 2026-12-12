@@ -22,6 +22,7 @@ function aFilas(S) {
 // jsonb devuelve las claves en otro orden: se comparan ordenadas.
 const firma = datos => JSON.stringify(datos, Object.keys(datos).sort());
 const BORRADO = 'x'; // marca en la base: ya se sabe que ese id se borró
+const RESTAURAR = '!'; // marca en la base: viene de una copia importada, gana sobre el servidor
 
 const COLECCION = { plan: 'planes', lista: 'listas', fecha: 'fechas', nota: 'notas', presupuesto: 'presupuestos' };
 const NUEVO = { plan: () => ({ fotos: [], canciones: [] }), lista: () => ({ canciones: [] }), presupuesto: () => ({ gastos: [], aportes: [] }), fecha: () => ({}), nota: () => ({}) };
@@ -61,10 +62,11 @@ function conservar(L, base, R) {
     if (c) (familias[c] ||= new Set()).add(f.id);
   }
   const cambio = f => !!f && !f.borrado && firma(f.datos) !== base[f.id];
+  const cambioAlla = f => cambio(f) && base[f.id] !== RESTAURAR;
   const volver = new Set(), revivir = new Set(); // borrado aquí / borrado allá
   for (const [c, ids] of Object.entries(familias)) {
     if (!base[c]) continue; // sin base no se sabe qué cambió
-    if (!L[c] && base[c] !== BORRADO && R[c] && !R[c].borrado && [...ids].some(id => cambio(R[id]))) ids.forEach(id => volver.add(id));
+    if (!L[c] && base[c] !== BORRADO && R[c] && !R[c].borrado && [...ids].some(id => cambioAlla(R[id]))) ids.forEach(id => volver.add(id));
     if (L[c] && R[c]?.borrado && [...ids].some(id => cambio(L[id]))) ids.forEach(id => revivir.add(id));
   }
   return { volver, revivir };
@@ -77,8 +79,11 @@ function emparejar(S, base, remotas) {
   remotas.forEach(r => { if (r.tipo === 'plan' && !r.borrado && !locales.has(r.id)) libres.set(clave(r.datos), r.id); });
   const enServidor = new Set(remotas.map(r => r.id));
   S.planes.forEach(p => {
-    if (p.soloAqui || base[p.id] || enServidor.has(p.id) || !libres.has(clave(p))) return;
-    const k = clave(p); p.id = libres.get(k); libres.delete(k);
+    const marca = base[p.id];
+    if (p.soloAqui || (marca && marca !== RESTAURAR) || enServidor.has(p.id) || !libres.has(clave(p))) return;
+    const k = clave(p), antes = p.id;
+    p.id = libres.get(k); libres.delete(k);
+    if (marca) { base[p.id] = marca; delete base[antes]; }
   });
 }
 
@@ -86,6 +91,7 @@ function emparejar(S, base, remotas) {
 // Si ambos lados cambiaron lo mismo, gana este celular porque es el último que escribe.
 function unir(S, base, remotas) {
   const nuevo = JSON.parse(JSON.stringify(S));
+  base = { ...base }; // emparejar puede cambiar ids
   emparejar(nuevo, base, remotas);
   const L = aFilas(nuevo), R = Object.fromEntries(remotas.map(r => [r.id, r]));
   const subir = [], sobran = [], sig = {};
@@ -126,7 +132,7 @@ function unir(S, base, remotas) {
     if (queda) { if (!queda.padre_id || contenedor(nuevo, queda.padre_id)) sig[id] = firma(queda.datos); }
     else if (r && r.borrado) sig[id] = BORRADO;
   }
-  return { S: nuevo, subir, base: sig, sobran };
+  return { S: nuevo, subir, base: sig, previa: base, sobran };
 }
 
 // --- red ---
@@ -134,6 +140,13 @@ const SUPABASE = 'https://reepzvgwewdtkhmlgtqb.supabase.co';
 const CLAVE_PUBLICA = 'sb_publishable_-Ob_avF1-qN-CFOjfpDYPQ_9nKOwZiY'; // pública por diseño: protege RLS
 const SESION = 'nosotros.sesion', BASE = 'nosotros.base';
 const sesion = () => { try { return JSON.parse(localStorage.getItem(SESION)); } catch (e) { return null; } };
+// Al importar o desconectar cambia la generación: una sincronización ya empezada no vuelve a escribir.
+let generacion = 0;
+const cortar = () => { generacion++; };
+function restaurar(S) {
+  cortar();
+  localStorage.setItem(BASE, JSON.stringify({ restaurar: true, ids: Object.fromEntries(Object.keys(aFilas(S)).map(id => [id, RESTAURAR])) }));
+}
 
 async function pedir(ruta, { token, cuerpo, cabeceras } = {}) {
   const res = await fetch(SUPABASE + ruta, {
@@ -149,14 +162,17 @@ async function pedir(ruta, { token, cuerpo, cabeceras } = {}) {
 const guardarSesion = r => localStorage.setItem(SESION, JSON.stringify({ usuario: r.user.id, correo: r.user.email, token: r.access_token, renovar: r.refresh_token, vence: Date.now() + r.expires_in * 1000 }));
 const entrar = async (correo, clave) => guardarSesion(await pedir('/auth/v1/token?grant_type=password', { cuerpo: { email: correo, password: clave } }));
 // La base se conserva: al volver a entrar hace falta para saber qué se borró aquí mientras tanto.
-const salir = () => localStorage.removeItem(SESION);
+const salir = () => { cortar(); localStorage.removeItem(SESION); };
 
 async function tokenVigente() {
   const s = sesion();
   if (s.vence - Date.now() > 60000) return s.token;
-  try { guardarSesion(await pedir('/auth/v1/token?grant_type=refresh_token', { cuerpo: { refresh_token: s.renovar } })); }
-  catch (e) { if (e.status === 400 || e.status === 401) salir(); throw e; }
-  return sesion().token;
+  const mia = generacion;
+  try {
+    const nueva = await pedir('/auth/v1/token?grant_type=refresh_token', { cuerpo: { refresh_token: s.renovar } });
+    if (mia === generacion) guardarSesion(nueva);
+  } catch (e) { if (mia === generacion && (e.status === 400 || e.status === 401)) salir(); throw e; }
+  return sesion()?.token;
 }
 
 async function bajar(token) {
@@ -171,17 +187,20 @@ async function bajar(token) {
 // Baja todo, lo une con lo de este celular y sube lo que cambió.
 // `local` entrega S en el momento de unir (no antes de la red) y `aplicarUnion` lo guarda.
 async function sincronizar(local, aplicarUnion) {
-  const token = await tokenVigente(), { usuario } = sesion();
+  const generacionInicial = generacion, cortada = () => generacion !== generacionInicial;
+  const token = await tokenVigente();
+  if (cortada()) return null;
+  const { usuario } = sesion();
   const [mio] = await pedir(`/rest/v1/miembros?select=pareja_id&usuario_id=eq.${usuario}`, { token });
   if (!mio) throw Object.assign(new Error('sin pareja'), { sinPareja: true });
   const remotas = await bajar(token);
   let guardada; try { guardada = JSON.parse(localStorage.getItem(BASE)); } catch (e) { guardada = null; }
+  if (cortada()) return null;
   const S = local();
   if (!S) return null; // ocupado: se intenta después
   // La base solo vale para el mismo usuario y la misma pareja.
-  const mia = guardada && guardada.usuario === usuario && (guardada.pareja ?? mio.pareja_id) === mio.pareja_id;
-  const previa = mia ? guardada.ids : {};
-  const r = unir(S, previa, remotas);
+  const mia = guardada && (guardada.restaurar || (guardada.usuario === usuario && (guardada.pareja ?? mio.pareja_id) === mio.pareja_id));
+  const r = unir(S, mia ? guardada.ids : {}, remotas), { previa } = r;
   aplicarUnion(r.S, r.sobran);
   // El servidor rechaza filas enormes: se dejan en este celular en vez de frenar todo.
   const grandes = r.subir.filter(f => JSON.stringify(f.datos).length > 12000);
@@ -195,8 +214,10 @@ async function sincronizar(local, aplicarUnion) {
   const anotar = () => localStorage.setItem(BASE, JSON.stringify({ usuario, pareja: mio.pareja_id, ids }));
   anotar();
   for (let i = 0; i < filas.length; i += 500) {
+    if (cortada()) return null;
     const lote = filas.slice(i, i + 500);
     await pedir('/rest/v1/elementos?on_conflict=pareja_id,id', { token, cuerpo: lote, cabeceras: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+    if (cortada()) return null;
     lote.forEach(({ id }) => { if (id in r.base) ids[id] = r.base[id]; else delete ids[id]; });
     anotar();
   }

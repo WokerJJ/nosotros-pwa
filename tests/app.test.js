@@ -557,3 +557,61 @@ test('la base se guarda después de cada lote subido', async () => {
   const a = await conectado(srv, { ...datos(), presupuestos: [], notas });
   assert.strictEqual(Object.keys(JSON.parse(a.almacen['nosotros.base']).ids).length, 500);
 });
+
+test('importar es restaurar: lo importado gana, revive lo borrado y conserva las fotos', async () => {
+  const srv = servidorFalso(), a = await conectado(srv);
+  srv.filas.set('p', { ...srv.filas.get('p'), datos: {}, borrado: true, version: 2 });
+  const copia = { ...conPlan(), planes: [{ id: 'p', t: 'Cena', cat: 'x', notas: 'de la copia', fotos: ['f1'], soloAqui: true }], archivos: { f1: foto } };
+  await importar(a, copia); await esperar();
+  await sincronizarYa(a); await sincronizarYa(a);
+  assert.strictEqual(a.estado().planes[0]?.notas, 'de la copia');
+  assert.ok(a.archivos.has('f1'));
+  assert.strictEqual(srv.filas.get('p').borrado, false);
+  assert.strictEqual(srv.filas.get('p').datos.notas, 'de la copia');
+});
+
+test('una copia con planes de otros ids se empareja y gana, sin duplicar ni traerse lo que no toca', async () => {
+  const srv = servidorFalso(), a = await conectado(srv);
+  await importar(a, { ...conPlan(), planes: [{ id: 'viejo', t: 'Cena', cat: 'x', notas: 'copia' }] });
+  await sincronizarYa(a);
+  assert.deepStrictEqual(a.estado().planes.map(p => [p.id, p.notas]), [['p', 'copia']]);
+  assert.strictEqual(srv.filas.get('p').datos.notas, 'copia');
+});
+
+// Retiene la primera petición que cumpla `cual` hasta llamar a soltar().
+function retener(srv, cual) {
+  const original = srv.fetch;
+  let soltar, retenida = false;
+  srv.fetch = async (url, o = {}) => {
+    if (!retenida && cual(url, o)) { retenida = true; await new Promise(r => { soltar = r; }); }
+    return original(url, o);
+  };
+  return () => soltar();
+}
+
+test('importar o desconectar con una sincronización en curso: esa ya no escribe', async () => {
+  for (const corte of ['importar', 'desconectar', 'otra pestaña']) {
+    const srv = servidorFalso();
+    srv.filas.set('q', { id: 'q', tipo: 'plan', padre_id: null, borrado: false, version: 1, datos: { cat: 'x', t: 'Remoto' } });
+    const soltar = retener(srv, url => url.includes('/elementos?select'));
+    const a = await conectado(srv);
+    if (corte === 'importar') await importar(a, { ...conPlan(), planes: [] });
+    else if (corte === 'desconectar') { a.ir('zona'); a.pulsar({}, 'salir'); }
+    else a.oyentes.storage({ key: 'nosotros.v1' });
+    const antes = [a.almacen['nosotros.v1'], a.almacen['nosotros.base']];
+    soltar(); await esperar();
+    assert.deepStrictEqual([a.almacen['nosotros.v1'], a.almacen['nosotros.base']], antes, corte);
+    assert.strictEqual(subidas(srv).length, 0, corte);
+  }
+});
+
+test('desconectar mientras sube no escribe la base ni manda más lotes', async () => {
+  const srv = servidorFalso(), soltar = retener(srv, url => url.includes('on_conflict'));
+  const notas = Array.from({ length: 600 }, (_, i) => ({ id: 'n' + i, t: 'Nota', vis: 'Compartida' }));
+  const a = await conectado(srv, { ...datos(), presupuestos: [], notas });
+  a.ir('zona'); a.pulsar({}, 'salir');
+  const antes = a.almacen['nosotros.base'];
+  soltar(); await esperar();
+  assert.strictEqual(a.almacen['nosotros.base'], antes);
+  assert.strictEqual(subidas(srv).length, 1);
+});
