@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const codigo = ['logica.js', 'iconos.js', 'media.js', 'recuerdos.js', 'app.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
+const codigo = ['logica.js', 'iconos.js', 'media.js', 'recuerdos.js', 'sync.js', 'app.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
 
 function elemento() {
   let html = '', hijos = {};
@@ -52,6 +52,7 @@ function montar({ datos, crudo, hoy = '2030-03-10', almacen = {}, navigator = {}
     localStorage: {
       getItem: k => k in almacen ? almacen[k] : null,
       setItem: (k, v) => { if (app.lleno) throw new Error('QuotaExceededError'); almacen[k] = String(v); },
+      removeItem: k => { delete almacen[k]; },
       key: i => Object.keys(almacen)[i] ?? null,
       get length() { return Object.keys(almacen).length; }
     }
@@ -434,4 +435,27 @@ test('una categoría llamada "Todas" se puede abrir', () => {
   assert.match(a.$('app').innerHTML, /data-plan="p"/);
   a.pulsar({ cats: '1' });
   assert.match(a.$('app').innerHTML, /class="cats"/);
+});
+
+test('conectar desde Mi zona sube lo compartido y deja fuera las notas privadas', async () => {
+  const pedidos = [];
+  const respuesta = (ok, v) => ({ ok, status: ok ? 200 : 400, text: async () => v === undefined ? '' : JSON.stringify(v) });
+  const fetch = async (url, o) => {
+    pedidos.push({ url, cuerpo: o.body && JSON.parse(o.body) });
+    if (url.includes('grant_type=password')) return respuesta(true, { access_token: 't', refresh_token: 'r', expires_in: 3600, user: { id: 'u', email: 'a@prueba.test' } });
+    if (url.includes('/miembros')) return respuesta(true, [{ pareja_id: 'pa' }]);
+    return respuesta(true, o.body ? undefined : []);
+  };
+  const d = datos();
+  d.notas = [{ id: 'n', t: 'Secreto', tag: 'De ti', txt: '', vis: 'Privada' }];
+  const a = montar({ datos: d, globales: { fetch } });
+  a.ir('zona');
+  a.pulsar({}, 'entrar');
+  a.enviar({ correo: 'a@prueba.test', clave: 'solo-de-prueba' });
+  await esperar();
+  const subida = pedidos.find(p => p.url.includes('on_conflict')).cuerpo;
+  assert.deepStrictEqual(subida.map(f => f.id), ['v']);
+  assert.match(a.$('app').innerHTML, /Sincronizado a las/);
+  assert.ok(!('nosotros.sesion' in a.almacen) === false);
+  assert.ok(!JSON.stringify(a.almacen).includes('solo-de-prueba'));
 });

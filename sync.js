@@ -1,0 +1,153 @@
+// Sincronización entre los dos celulares (docs/SINCRONIZACION.md). La primera parte es lógica pura.
+'use strict';
+
+// Lo que se comparte, como filas sueltas por id. Fotos, audios y notas privadas no salen del celular.
+function aFilas(S) {
+  const f = {};
+  const poner = (tipo, padre_id, { id, fotos, canciones, gastos, aportes, ...datos }) => { f[id] = { id, tipo, padre_id, datos }; };
+  const conCanciones = (tipo, x) => { poner(tipo, null, x); x.canciones.filter(c => c.url).forEach(c => poner('cancion', x.id, c)); };
+  S.planes.forEach(p => conCanciones('plan', p));
+  S.listas.forEach(l => conCanciones('lista', l));
+  S.fechas.forEach(x => poner('fecha', null, x));
+  S.notas.filter(n => n.vis === 'Compartida').forEach(n => poner('nota', null, n));
+  S.presupuestos.forEach(p => {
+    poner('presupuesto', null, p);
+    p.gastos.forEach(g => poner('gasto', p.id, g));
+    p.aportes.forEach(a => poner('aporte', p.id, a));
+  });
+  return f;
+}
+
+// jsonb devuelve las claves en otro orden: se comparan ordenadas.
+const firma = datos => JSON.stringify(datos, Object.keys(datos).sort());
+const BORRADO = 'x'; // marca en la base: ya se sabe que ese id se borró
+
+const COLECCION = { plan: 'planes', lista: 'listas', fecha: 'fechas', nota: 'notas', presupuesto: 'presupuestos' };
+const NUEVO = { plan: () => ({ fotos: [], canciones: [] }), lista: () => ({ canciones: [] }), presupuesto: () => ({ gastos: [], aportes: [] }), fecha: () => ({}), nota: () => ({}) };
+const hijos = (S, f) => f.tipo === 'cancion' ? [...S.planes, ...S.listas].find(x => x.id === f.padre_id)?.canciones
+  : S.presupuestos.find(x => x.id === f.padre_id)?.[f.tipo + 's'];
+
+// Pone o quita una fila en S. Devuelve los archivos locales que dejan de usarse.
+function aplicar(S, f, quitar) {
+  const arr = COLECCION[f.tipo] ? S[COLECCION[f.tipo]] : hijos(S, f);
+  if (!arr) return []; // el plan o la lista que la contiene ya no existe
+  const i = arr.findIndex(x => x.id === f.id);
+  if (quitar) {
+    if (i < 0) return [];
+    const [x] = arr.splice(i, 1);
+    return [...(x.fotos || []), ...[x, ...(x.canciones || [])].map(c => c.pista).filter(Boolean)];
+  }
+  if (i >= 0) Object.assign(arr[i], f.datos, { id: f.id });
+  else arr.push({ ...(NUEVO[f.tipo]?.()), ...f.datos, id: f.id });
+  return [];
+}
+
+// Cada celular sembró los planes con ids distintos: la primera vez se emparejan por categoría y título.
+function emparejar(S, base, remotas) {
+  const clave = p => `${p.cat}|${p.t}`.toLowerCase();
+  const locales = new Set(S.planes.map(p => p.id)), libres = new Map();
+  remotas.forEach(r => { if (r.tipo === 'plan' && !r.borrado && !locales.has(r.id)) libres.set(clave(r.datos), r.id); });
+  const enServidor = new Set(remotas.map(r => r.id));
+  S.planes.forEach(p => {
+    if (base[p.id] || enServidor.has(p.id) || !libres.has(clave(p))) return;
+    const k = clave(p); p.id = libres.get(k); libres.delete(k);
+  });
+}
+
+// Une tres versiones: la de este celular (S), la del servidor y la de la última vez (base).
+// Si ambos lados cambiaron lo mismo, gana este celular porque es el último que escribe.
+function unir(S, base, remotas) {
+  const nuevo = JSON.parse(JSON.stringify(S));
+  emparejar(nuevo, base, remotas);
+  const L = aFilas(nuevo), R = Object.fromEntries(remotas.map(r => [r.id, r]));
+  const subir = [], sobran = [], sig = {};
+  const orden = f => (COLECCION[(f || {}).tipo] ? 0 : 1); // primero los contenedores
+  const ids = [...new Set([...Object.keys(R), ...Object.keys(L), ...Object.keys(base)])].sort((a, b) => orden(R[a] || L[a]) - orden(R[b] || L[b]));
+  for (const id of ids) {
+    const l = L[id], r = R[id], b = base[id], vivo = r && !r.borrado;
+    let queda = l;
+    if (!l) {
+      if (b && b !== BORRADO) { // se borró aquí
+        if (vivo) subir.push({ ...r, datos: {}, borrado: true });
+        sig[id] = BORRADO; continue;
+      }
+      if (vivo) { queda = r; sobran.push(...aplicar(nuevo, r)); }
+    } else if (b === undefined) {
+      if (r && r.borrado) { sobran.push(...aplicar(nuevo, l, true)); queda = null; }
+      else if (r) {
+        const llenos = Object.fromEntries(Object.entries(r.datos).filter(([, v]) => v !== '' && v !== false && v !== null));
+        const datos = { ...l.datos, ...llenos };
+        queda = { ...r, datos }; aplicar(nuevo, queda);
+        if (firma(datos) !== firma(r.datos)) subir.push({ ...queda, borrado: false });
+      } else subir.push({ ...l, borrado: false });
+    } else if (firma(l.datos) !== b) subir.push({ ...l, borrado: false }); // cambió aquí
+    else if (r && r.borrado) { sobran.push(...aplicar(nuevo, l, true)); queda = null; }
+    else if (r) { queda = r; aplicar(nuevo, r); }
+    else subir.push({ ...l, borrado: false });
+    if (queda) sig[id] = firma(queda.datos);
+    else if (r && r.borrado) sig[id] = BORRADO;
+  }
+  return { S: nuevo, subir, base: sig, sobran };
+}
+
+// --- red ---
+const SUPABASE = 'https://reepzvgwewdtkhmlgtqb.supabase.co';
+const CLAVE_PUBLICA = 'sb_publishable_-Ob_avF1-qN-CFOjfpDYPQ_9nKOwZiY'; // pública por diseño: protege RLS
+const SESION = 'nosotros.sesion', BASE = 'nosotros.base';
+const sesion = () => { try { return JSON.parse(localStorage.getItem(SESION)); } catch (e) { return null; } };
+
+async function pedir(ruta, { token, cuerpo, cabeceras } = {}) {
+  const res = await fetch(SUPABASE + ruta, {
+    method: cuerpo ? 'POST' : 'GET',
+    headers: { apikey: CLAVE_PUBLICA, ...(token && { Authorization: `Bearer ${token}` }), ...(cuerpo && { 'Content-Type': 'application/json' }), ...cabeceras },
+    ...(cuerpo && { body: JSON.stringify(cuerpo) })
+  });
+  if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
+  const texto = await res.text();
+  return texto ? JSON.parse(texto) : null;
+}
+
+const guardarSesion = r => localStorage.setItem(SESION, JSON.stringify({ usuario: r.user.id, correo: r.user.email, token: r.access_token, renovar: r.refresh_token, vence: Date.now() + r.expires_in * 1000 }));
+const entrar = async (correo, clave) => guardarSesion(await pedir('/auth/v1/token?grant_type=password', { cuerpo: { email: correo, password: clave } }));
+const salir = () => { localStorage.removeItem(SESION); localStorage.removeItem(BASE); };
+
+async function tokenVigente() {
+  const s = sesion();
+  if (s.vence - Date.now() > 60000) return s.token;
+  try { guardarSesion(await pedir('/auth/v1/token?grant_type=refresh_token', { cuerpo: { refresh_token: s.renovar } })); }
+  catch (e) { if (e.status === 400 || e.status === 401) salir(); throw e; }
+  return sesion().token;
+}
+
+async function bajar(token) {
+  const todas = [];
+  for (;;) {
+    const parte = await pedir(`/rest/v1/elementos?select=id,tipo,padre_id,datos,borrado&order=id&limit=1000&offset=${todas.length}`, { token });
+    todas.push(...parte);
+    if (parte.length < 1000) return todas;
+  }
+}
+
+// Baja todo, lo une con lo de este celular y sube lo que cambió.
+// `local` entrega S en el momento de unir (no antes de la red) y `aplicarUnion` lo guarda.
+async function sincronizar(local, aplicarUnion) {
+  const token = await tokenVigente(), { usuario } = sesion();
+  const [mio] = await pedir(`/rest/v1/miembros?select=pareja_id&usuario_id=eq.${usuario}`, { token });
+  if (!mio) throw Object.assign(new Error('sin pareja'), { sinPareja: true });
+  const remotas = await bajar(token);
+  let guardada; try { guardada = JSON.parse(localStorage.getItem(BASE)); } catch (e) { guardada = null; }
+  const S = local();
+  if (!S) return null; // ocupado: se intenta después
+  const r = unir(S, guardada && guardada.usuario === usuario ? guardada.ids : {}, remotas);
+  aplicarUnion(r.S, r.sobran);
+  // El servidor rechaza filas enormes: se dejan en este celular en vez de frenar todo.
+  const grandes = r.subir.filter(f => JSON.stringify(f.datos).length > 12000);
+  const filas = r.subir.filter(f => !grandes.includes(f)).map(f => ({ pareja_id: mio.pareja_id, id: f.id, tipo: f.tipo, padre_id: f.padre_id, datos: f.datos, borrado: f.borrado }));
+  for (let i = 0; i < filas.length; i += 500)
+    await pedir('/rest/v1/elementos?on_conflict=pareja_id,id', { token, cuerpo: filas.slice(i, i + 500), cabeceras: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+  grandes.forEach(f => delete r.base[f.id]);
+  localStorage.setItem(BASE, JSON.stringify({ usuario, ids: r.base })); // solo si todo se subió
+  return { subidas: filas.length, grandes: grandes.length };
+}
+
+if (typeof module !== 'undefined') module.exports = { aFilas, unir, firma };

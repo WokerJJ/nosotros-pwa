@@ -121,6 +121,7 @@ Objetivos ≥ 44 px, `lang="es"`, etiquetas en los inputs, foco visible (contorn
 | D12 | Cada nota es privada (por defecto) o compartida | Transparencia; "compartida" solo la marca hasta que haya sincronización |
 | D13 | Iconos Phosphor duotone en vez de emojis (reemplaza D4) | Aspecto propio y coherente; sin dependencia en ejecución |
 | D15 | Título, artista y portada por oEmbed | Sin claves ni servidor; si no hay internet queda el nombre escrito |
+| D16 | Sincronización con `fetch` y comparación de tres versiones, sin `supabase-js` ni cola | Pocas llamadas no justifican una dependencia; lo pendiente se deduce comparando con lo último sincronizado |
 | D14 | Fotos y audios en IndexedDB; canciones en línea solo por enlace | `localStorage` no alcanza; no se descarga contenido de Spotify ni YouTube |
 
 ## 11. Pendientes

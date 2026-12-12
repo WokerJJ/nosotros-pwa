@@ -39,6 +39,7 @@ function load() {
     if (!copias(ROTO).some(k => localStorage.getItem(k) === raw)) apartar(ROTO, raw);
     danado = true;
   }
+  localStorage.removeItem('nosotros.base'); // sin datos propios no se puede saber qué se borró
   return seed();
 }
 let S = load(), tab = 'planes', filtro = null, abierto = null; // filtro: categoría abierta; abierto: id del presupuesto en detalle
@@ -174,7 +175,9 @@ function mover(kind, id) {
 }
 
 function vZona() {
-  return `<div class="note">${ICO.candado}Todo esto vive solo en este celular. Marcar una nota como compartida todavía no la envía: se verá en el otro celular cuando haya sincronización. La copia exportada incluye las notas privadas y las fotos, pero no los audios.</div>` +
+  const s = sesion();
+  return `<div class="note">${ICO.candado}${s ? `Conectado como ${esc(s.correo)}. Se comparte: planes, fechas, listas con enlaces, ahorros y notas «Compartida». Las notas privadas, las fotos y los audios se quedan en este celular.` : 'Todo esto vive solo en este celular. Conéctate para compartirlo con tu pareja.'} La copia exportada incluye las notas privadas y las fotos, pero no los audios.</div>` +
+    `<div class="row">${s ? '<button class="btn main" id="sinc">Sincronizar</button><button class="btn" id="salir">Desconectar</button>' : '<button class="btn main" id="entrar">Conectar</button>'}</div><p class="estado" role="status">${esc(estadoSync)}</p>` +
     (S.notas.length ? S.notas.map(n => `<div class="it"><button class="t" data-e="${n.id}"><b>${esc(n.t)}</b><small><span class="vis${n.vis === 'Compartida' ? ' si' : ''}">${n.vis === 'Compartida' ? ICO.corazon + 'Compartida' : ICO.candado + 'Privada'}</span> ${esc(n.tag)}${n.txt ? ' · ' + esc(n.txt.slice(0, 80)) : ''}</small></button></div>`).join('') : '<div class="empty">Sin notas. Toca + para agregar.</div>') +
     `<div class="row"><button class="btn" id="exp">Exportar copia</button><button class="btn" id="imp">Importar copia</button><button class="btn" id="nom">Nosotros dos</button>${!danado && copias(ROTO).length ? botonRoto : ''}${copias(RESPALDO).length ? '<button class="btn" id="resp">Descargar respaldo previo</button>' : ''}</div><input type="file" id="file" accept="application/json" hidden>`;
 }
@@ -221,6 +224,9 @@ $('app').onclick = e => {
   else if (t.id === 'resp') descargarUltima(RESPALDO, 'nosotros-copia-respaldo.json');
   else if (t.id === 'imp') $('file').click();
   else if (t.id === 'nom') pedirNombres();
+  else if (t.id === 'entrar') pedirCuenta();
+  else if (t.id === 'sinc') ponerAlDia();
+  else if (t.id === 'salir' && confirm('¿Desconectar este celular? Tus datos se quedan aquí.')) { salir(); estadoSync = ''; render(); }
 };
 $('app').onchange = e => {
   const { id, files } = e.target;
@@ -232,6 +238,7 @@ $('app').onchange = e => {
     if (!confirm(`Esto reemplaza los datos de este celular.\nAhora: ${conteos(S)}\nArchivo: ${conteos(n)}\n¿Continuar?`)) return;
     try { apartar(RESPALDO, JSON.stringify(S)); localStorage.setItem(KEY, JSON.stringify(n)); }
     catch (err) { alert('No se pudo guardar (¿sin espacio?). No se cambió nada.'); return; }
+    localStorage.removeItem('nosotros.base'); // una copia vieja no debe borrar lo nuevo del otro celular
     S = n; abierto = planAbierto = listaAbierta = null; render();
     restaurarFotos(copia.archivos);
   }).catch(() => alert('Archivo no válido'));
@@ -271,9 +278,34 @@ function pedirNombres() {
   });
 }
 
+// --- sincronización ---
+let estadoSync = '', enCurso = false;
+const avisar = texto => { estadoSync = texto; if (tab === 'zona' && !$('dlg').open) render(); };
+async function ponerAlDia() {
+  if (enCurso || danado || !sesion()) return;
+  enCurso = true; avisar('Sincronizando…');
+  try {
+    const r = await sincronizar(() => $('dlg').open ? null : S, (nuevo, sobran) => {
+      S = normalizar(nuevo); save(); sobran.forEach(id => borrarArchivo(id).catch(() => {})); render();
+    });
+    avisar(!r ? '' : r.grandes ? `Sincronizado, salvo ${r.grandes} elemento(s) con demasiado texto.` : `Sincronizado a las ${new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}.`);
+  } catch (e) {
+    avisar(e.sinPareja ? 'Esta cuenta todavía no está unida a una pareja.' : !sesion() ? 'La sesión venció: vuelve a conectarte.' : 'No se pudo sincronizar. Revisa el internet e inténtalo de nuevo.');
+  } finally { enCurso = false; }
+}
+function pedirCuenta() {
+  form('Conectar', [{ k: 'correo', label: 'Correo', type: 'email', req: 1 }, { k: 'clave', label: 'Contraseña', type: 'password', req: 1 }], {}, async o => {
+    avisar('Entrando…');
+    try { await entrar(o.correo, o.clave); }
+    catch (e) { return avisar(e.status === 400 ? 'Correo o contraseña incorrectos.' : 'No se pudo conectar. Revisa el internet.'); }
+    ponerAlDia();
+  });
+}
+
 // La app puede quedar abierta de un día para otro.
 document.addEventListener('visibilitychange', () => {
   const hoy = hoyISO();
+  if (document.visibilityState !== 'hidden') ponerAlDia();
   if (document.visibilityState === 'hidden' || hoy === diaPintado) return;
   if (sel === diaPintado) { sel = hoy; mes = new Date(parse(hoy).getFullYear(), parse(hoy).getMonth(), 1); }
   render();
@@ -290,4 +322,5 @@ const PESTANAS = { planes: 'Planes', fechas: 'Calendario', musica: 'Música', pr
 document.querySelectorAll('nav button').forEach(b => { b.innerHTML = ICO[b.dataset.t] + PESTANAS[b.dataset.t]; });
 render();
 if (!danado && (!S.nombre || !S.pareja)) pedirNombres();
+ponerAlDia();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

@@ -1,6 +1,6 @@
 # Sincronización entre los dos celulares (diseño)
 
-Estado: **etapa 1 aplicada** (2026-12-12): esquema creado, prueba de acceso superada y registro público desactivado. La app todavía no se conecta. Falta crear los dos usuarios y probar el acceso a las fotos desde la app (etapa 4).
+Estado: **etapa 1 aplicada** (2026-12-12): esquema creado, prueba de acceso superada y registro público desactivado. La app entra desde «Mi zona» y sincroniza al abrirse o con el botón (`sync.js`, D16): se comparan tres versiones (este celular, el servidor y lo último sincronizado), en lugar de la cola y `supabase-js` descritos abajo. Faltan las fotos y los cambios en vivo. Falta crear los dos usuarios y probar el acceso a las fotos desde la app (etapa 4).
 
 ## Objetivo
 Que los dos vean y editen lo mismo, sin perder el "offline primero": la app sigue funcionando sin internet y se pone al día cuando vuelve.

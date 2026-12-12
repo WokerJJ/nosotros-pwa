@@ -55,6 +55,8 @@ input:not([type=checkbox]):not([type=file]),textarea,select{display:block;width:
 textarea{min-height:90px;resize:vertical}
 .error{color:var(--del);font-size:13px;margin-top:10px}
 .error:empty{display:none}
+.estado{color:var(--mu);font-size:13px}
+.estado:empty{display:none}
 .cal-top{display:flex;align-items:center;justify-content:space-between}
 .cal-top h2{margin:0}
 .cal-top h2::first-letter{text-transform:uppercase}
