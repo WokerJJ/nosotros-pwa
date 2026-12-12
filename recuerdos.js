@@ -63,9 +63,16 @@ function nuevaCancion() {
   form('Agregar canción', [{ k: 't', label: 'Nombre', req: 1 }, { k: 'url', label: 'Enlace de Spotify o YouTube Music', req: 1, mode: 'url', check: v => enlace(v) ? '' : 'Pega el enlace completo (Compartir → Copiar enlace)' }], {}, o => d.canciones.push({ id: uid(), ...o }));
 }
 
-async function subir(archivos, alGuardar) {
+// El dueño se busca por id después de guardar: S pudo recargarse o el dueño borrarse mientras tanto.
+async function subir(archivos, tipo, idDuenio, preparar, anotar) {
   try {
-    for (const f of archivos) { await alGuardar(uid(), f); save(); }
+    for (const f of archivos) {
+      const i = uid();
+      await guardarArchivo(i, await preparar(f));
+      const d = S[tipo].find(x => x.id === idDuenio);
+      if (!d) { await borrarArchivo(i); alert('No se guardó el archivo: el plan o la lista ya no existe.'); break; }
+      anotar(d, i, f); save();
+    }
   } catch (e) { alert('No se pudo guardar el archivo (¿sin espacio?).'); }
   render();
 }

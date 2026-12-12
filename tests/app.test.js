@@ -290,3 +290,33 @@ test('si la lista abierta desaparece, se limpia y vuelve el botón +', () => {
   assert.strictEqual(a.ver('listaAbierta'), null);
   assert.strictEqual(a.$('fab').hidden, false);
 });
+
+const audio = { name: 'cancion.mp3', data: 'data:audio/mpeg;base64,AA==' };
+const subirAudios = (a, files = [audio]) => a.$('app').onchange({ target: { id: 'audios', files } });
+
+test('subir un audio lo guarda y lo anota en la lista', async () => {
+  const a = enLista(montar({ datos: conLista() }));
+  await subirAudios(a);
+  const nueva = a.estado().listas[0].canciones[1];
+  assert.strictEqual(nueva.t, 'cancion');
+  assert.ok(a.archivos.has(nueva.pista));
+});
+
+test('si el estado se recarga durante la subida, el audio queda en la lista actual', async () => {
+  const a = enLista(montar({ datos: conLista() }));
+  const p = subirAudios(a);
+  a.almacen['nosotros.v1'] = JSON.stringify(conLista());
+  a.oyentes.storage({ key: 'nosotros.v1' });
+  await p;
+  assert.strictEqual(a.estado().listas[0].canciones.length, 2);
+});
+
+test('si la lista se borra durante la subida, se borra el archivo y se avisa', async () => {
+  const a = enLista(montar({ datos: conLista() }));
+  const p = subirAudios(a);
+  a.almacen['nosotros.v1'] = JSON.stringify(datos());
+  a.oyentes.storage({ key: 'nosotros.v1' });
+  await p;
+  assert.strictEqual(a.archivos.size, 0);
+  assert.match(a.mensajes.join(), /ya no existe/);
+});

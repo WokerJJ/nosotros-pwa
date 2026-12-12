@@ -222,8 +222,8 @@ $('app').onclick = e => {
 };
 $('app').onchange = e => {
   const { id, files } = e.target;
-  if (id === 'fotos') { const p = duenio(); return subir([...files], async (i, f) => { await guardarArchivo(i, await reducir(f)); p.fotos.push(i); }); }
-  if (id === 'audios') { const l = duenio(); return subir([...files], async (i, f) => { await guardarArchivo(i, f); l.canciones.push({ id: uid(), t: f.name.replace(/\.\w+$/, ''), pista: i }); }); }
+  if (id === 'fotos') return subir([...files], 'planes', duenio().id, reducir, (p, i) => p.fotos.push(i));
+  if (id === 'audios') return subir([...files], 'listas', duenio().id, f => f, (l, i, f) => l.canciones.push({ id: uid(), t: f.name.replace(/\.\w+$/, ''), pista: i }));
   if (id !== 'file' || !files[0]) return;
   files[0].text().then(tx => {
     const copia = JSON.parse(tx), n = normalizar(copia);
