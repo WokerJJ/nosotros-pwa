@@ -12,7 +12,7 @@ Sin dependencias ni build: HTML, CSS y JavaScript.
 
 ## Sincronización
 
-Opcional, desde «Mi zona» → «Conectar». No hay registro: las dos cuentas y la pareja se crean a mano en Supabase. Las notas privadas, las fotos y los audios no salen del celular. Reglas, límites y pasos para montar la base (`supabase/esquema.sql` y luego `supabase/002_version.sql`) en [docs/SINCRONIZACION.md](docs/SINCRONIZACION.md).
+Opcional, desde «Mi zona» → «Conectar». No hay registro: las dos cuentas y la pareja se crean a mano en Supabase. Las fotos también se comparten, por un depósito privado; borrar una foto la borra en los dos. Las notas privadas y los audios no salen del celular. Desde un plan, «Enviar a Drive» abre el menú de compartir del celular con sus fotos (sin ese menú, las descarga). Reglas, límites y pasos para montar la base (`supabase/esquema.sql` y luego `supabase/002_version.sql`) en [docs/SINCRONIZACION.md](docs/SINCRONIZACION.md).
 
 ## Servicios de terceros
 

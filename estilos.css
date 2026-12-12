@@ -72,9 +72,9 @@ textarea{min-height:90px;resize:vertical}
 .m.fecha{color:var(--lila)}
 .it>.m{width:28px;text-align:center;flex:none}
 .sumar{position:relative;width:var(--toque);height:var(--toque);flex:none;display:grid;place-items:center;border:0;background:none;border-radius:50%;cursor:pointer}
-.sumar i{grid-area:1/1;font-style:normal;font-size:30px;line-height:1;color:var(--lila)}
+.sumar i{grid-area:1/1;font-style:normal;font-size:28px;line-height:1;color:var(--lila)}
 .sumar.con i{color:var(--rosa);text-shadow:0 0 10px var(--rosa)}
-.sumar b{position:absolute;right:0;bottom:2px;min-width:18px;padding:0 4px;border-radius:9px;background:var(--morado);font-size:12px;line-height:18px}
+.sumar b{position:absolute;right:0;bottom:2px;min-width:18px;padding:0 4px;border-radius:9px;background:var(--morado);box-shadow:0 0 0 2px var(--sf);font-size:13px;line-height:18px}
 @media (prefers-reduced-motion:no-preference){
   .sumar.latido i{animation:latido .6s cubic-bezier(.2,0,0,1)}
   .sumar.latido::after{content:"♥ +1";position:absolute;bottom:60%;white-space:nowrap;color:var(--rosa);font-size:15px;pointer-events:none;animation:sube .9s ease-out forwards}
@@ -94,8 +94,8 @@ textarea{min-height:90px;resize:vertical}
 .vis.si{border-color:var(--rosa)}
 /* jerarquía: una sola acción rellena; secundarias con tono o borde, terciarias solo texto */
 .btn.main[data-n=gastos],#sinc{background:color-mix(in srgb,var(--morado) 35%,var(--bg));border-color:transparent}
-#volver,#nom,#salir,.row .btn[data-k=presupuestos],dialog .btn[value=x],.btn.del{border-color:transparent}
-#volver{padding-inline:4px}
+#volver,#nom,#salir,[data-menos],.row .btn[data-k=presupuestos],dialog .btn[value=x],.btn.del{border-color:transparent}
+#volver,[data-menos]{padding-inline:4px}
 .row .btn[data-k=presupuestos],dialog .btn.del,#salir{margin-left:auto}
 /* 7 columnas de 44 px en pantallas de 320 px */
 @media (max-width:359px){.cal{gap:0;margin-inline:-8px}.cal .dia{background-clip:padding-box}}

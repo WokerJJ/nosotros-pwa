@@ -120,7 +120,7 @@ test('un borrado remoto no elimina un plan con fotos ni una lista con audios: qu
   const [a, b, s] = enPar({ planes: [plan('p', 'X', { canciones: [{ id: 'k', t: 'K', url: 'https://youtu.be/abc' }] })], listas: [{ id: 'l', t: 'L', canciones: [] }] });
   b.S.planes[0].fotos = ['f1'];
   b.S.listas[0].canciones = [{ id: 'au', t: 'Audio', pista: 'au1' }];
-  b.sync();
+  b.sync(); a.sync();
   a.S.planes = []; a.S.listas = [];
   a.sync();
   assert.deepStrictEqual(b.sync().sobran, []);
@@ -198,4 +198,50 @@ test('si los dos suman veces antes de sincronizar, no se pierde ninguna', () => 
   for (const c of [a, b]) assert.deepStrictEqual(c.S.planes[0].veces, ['2030-01-01#aa', '2030-01-02#bb']);
   b.S.planes[0].veces = ['2030-01-01#aa']; b.sync(); a.sync();
   assert.deepStrictEqual(a.S.planes[0].veces, ['2030-01-01#aa'], 'deshacer también viaja');
+});
+
+test('las fotos viajan como filas, y quitar una la quita en el otro', () => {
+  const [a, b] = dos(vacio({ planes: [plan('p', 'X', { fotos: ['f1', 'f2'] })] }), vacio());
+  a.sync(); b.sync(); a.sync(); b.sync();
+  assert.deepStrictEqual([...b.S.planes[0].fotos].sort(), ['f1', 'f2']);
+  a.S.planes[0].fotos = ['f2'];
+  a.sync();
+  assert.deepStrictEqual(b.sync().sobran, ['f1']);
+  assert.deepStrictEqual(b.S.planes[0].fotos, ['f2']);
+});
+
+const DOS_VECES = ['2030-01-01#aa', '2030-01-02#bb'];
+const conVeces = () => ({ planes: [plan('p', 'Helado', { repite: true, veces: [...DOS_VECES], done: true, hecho: '2030-01-02' })] });
+const quitarUltima = p => { p.quitadas = [...(p.quitadas || []), ...p.veces.slice(-1)]; p.veces = p.veces.slice(0, -1); p.hecho = '2030-01-01'; };
+
+test('una vez quitada no vuelve aunque el otro haya editado el plan', () => {
+  for (const quitaPrimero of [true, false]) {
+    for (const apaga of [false, true]) { // el otro solo anota, o además apaga "¿Se repite?"
+      const [a, b] = enPar(conVeces());
+      quitarUltima(a.S.planes[0]);
+      Object.assign(b.S.planes[0], { notas: 'con chispas' }, apaga && { repite: false });
+      if (quitaPrimero) rondas(a, b); else rondas(b, a);
+      for (const c of [a, b]) {
+        assert.deepStrictEqual(c.S.planes[0].veces, ['2030-01-01#aa'], `quitaPrimero=${quitaPrimero} apaga=${apaga}`);
+        assert.deepStrictEqual(c.S.planes[0].quitadas, ['2030-01-02#bb']);
+      }
+    }
+  }
+});
+
+test('normalizar conserva las veces quitadas y descarta las inválidas', () => {
+  const S = normalizar(vacio({ planes: [plan('p', 'X', { repite: true, veces: ['2030-01-01#aa', '2030-02-30#x', 'ayer', 5], quitadas: ['2030-01-02#bb', '<b>', null] })] }));
+  assert.deepStrictEqual([S.planes[0].veces, S.planes[0].quitadas], [['2030-01-01#aa'], ['2030-01-02#bb']]);
+  assert.ok(!('quitadas' in normalizar(vacio({ planes: [plan('p', 'X', { repite: true, veces: [] })] })).planes[0]));
+});
+
+test('restaurar una copia revive las veces que se habían quitado', () => {
+  const [a, b] = enPar(conVeces());
+  quitarUltima(b.S.planes[0]); b.sync();
+  a.base = { p: '!' }; // lo que deja importar
+  a.sync(); b.sync();
+  for (const c of [a, b]) {
+    assert.deepStrictEqual(c.S.planes[0].veces, DOS_VECES);
+    assert.deepStrictEqual(c.S.planes[0].quitadas || [], []);
+  }
 });

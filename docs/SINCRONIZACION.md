@@ -1,6 +1,6 @@
 # Sincronización entre los dos celulares (diseño)
 
-Estado: texto compartido funcionando (`sync.js`, D16). `esquema.sql` y `002_version.sql` aplicados, prueba de acceso superada y los dos usuarios unidos como pareja. Falta probar con dos celulares, las fotos y los cambios en vivo.
+Estado: texto compartido funcionando (`sync.js`, D16). `esquema.sql` y `002_version.sql` aplicados, prueba de acceso superada y los dos usuarios unidos como pareja. Las fotos también se sincronizan (D18): una fila `foto` por imagen y el archivo en el depósito privado `fotos/<pareja>/<id>.jpg`; borrar una foto la borra en los dos. Falta probar con dos celulares y los cambios en vivo.
 
 ## Objetivo
 Que los dos vean y editen lo mismo, sin perder el "offline primero": la app sigue funcionando sin internet y se pone al día cuando vuelve.
@@ -9,8 +9,8 @@ Que los dos vean y editen lo mismo, sin perder el "offline primero": la app sigu
 
 | Se comparte | Se queda en el celular |
 |---|---|
-| Planes, fechas, categorías | Notas privadas |
-| Listas y enlaces de canciones | Audios y fotos (las fotos, por ahora) |
+| Planes y sus fotos, fechas, categorías | Notas privadas |
+| Listas y enlaces de canciones | Audios |
 | Presupuestos, gastos y aportes | Copias de respaldo y dañadas |
 | Notas marcadas "Compartida" | Planes y listas que la pareja borró pero aquí tienen fotos o audios |
 
@@ -24,13 +24,15 @@ Pantalla  →  estado local (localStorage / IndexedDB)
                   Supabase (tabla `elementos`, vía REST con `fetch`)
 ```
 
-No hay cola de cambios ni `supabase-js`. La app trabaja siempre sobre el estado local y sincroniza al abrirse, al volver a primer plano, al conectar y con el botón. Lo pendiente se deduce comparando tres versiones: la de este celular, la del servidor y la **base** (lo último sincronizado).
+No hay cola de cambios ni `supabase-js` (la única cola es la de archivos por borrar del depósito). La app trabaja siempre sobre el estado local y sincroniza al abrirse, al volver a primer plano, al conectar y con el botón. Lo pendiente se deduce comparando tres versiones: la de este celular, la del servidor y la **base** (lo último sincronizado).
 
 | Clave de `localStorage` | Contenido |
 |---|---|
 | `nosotros.sesion` | Usuario y tokens |
 | `nosotros.base` | Por cada id, la firma de lo último sincronizado, o marca de borrado. Ligada a usuario y pareja |
 | `nosotros.pareja` | Última pareja con la que se sincronizó |
+| `nosotros.fotos` | Fotos vigentes cuyo archivo ya está en el depósito |
+| `nosotros.borrar` | Fotos cuyo archivo falta borrar del depósito |
 
 La unión (`unir`) es lógica pura y se prueba con un servidor en memoria.
 
@@ -48,7 +50,7 @@ El esquema, los permisos y las políticas están en [`supabase/esquema.sql`](../
 ### Montar la base
 En el SQL Editor de Supabase, en orden: `esquema.sql` (una sola vez), `002_version.sql` (una sola vez) y `prueba_acceso.sql` (debe devolver `OK`; no deja datos).
 
-Fotos (etapa pendiente): depósito **privado** `fotos`, ruta `<pareja_id>/<id>.jpg`, con políticas que exigen que la primera carpeta sea `mi_pareja()`.
+`esquema.sql` crea también el depósito **privado** `fotos` (ruta `<pareja_id>/<id>.jpg`, solo JPEG de hasta 2 MB), con políticas que exigen que la primera carpeta sea `mi_pareja()`.
 
 ## Entrada y seguridad
 
@@ -64,10 +66,17 @@ Fotos (etapa pendiente): depósito **privado** `fotos`, ruta `<pareja_id>/<id>.j
 1. Si solo un lado cambió un elemento desde la base, ese cambio viaja.
 2. Si los dos cambiaron el mismo elemento, gana el celular que está sincronizando. Límite aceptado: se pierde la otra edición.
 3. **Borrar contra editar:** un plan, lista o presupuesto se decide con lo que lleva dentro. Si un lado lo borró y el otro editó o agregó algo, se conserva con sus hijos.
-4. Un borrado de la pareja nunca elimina fotos ni audios: ese plan o lista queda marcado `soloAqui` y deja de compartirse.
+4. Si la pareja borra un plan o una lista que aquí tiene fotos o audios, no se eliminan: queda marcado `soloAqui` y deja de compartirse. Borrar una foto suelta sí la borra en los dos.
 5. Nada remoto se aplica sobre una nota privada; si el servidor la tiene viva, se reenvía la marca de borrado sin contenido.
 6. Un hijo cuyo contenedor no existe aquí no se aplica ni se anota en la base.
 7. Todo lo recibido pasa por `normalizar()`, igual que una copia importada.
+8. Planes que se repiten: si los dos los cambiaron, se juntan las veces de ambos. Las quitadas se anotan en `quitadas` y no vuelven, salvo al restaurar una copia que las tenga. La primera vez de un plan que ya estaba hecho tiene id fijo, para no contarla dos veces.
+
+**Fotos**
+- De cada foto viaja una fila `foto`; el archivo va aparte. Se suben las que faltan en el depósito y se bajan las que faltan en el celular.
+- Una foto revivida (porque el otro editó el plan o se importó una copia) se vuelve a subir.
+- Borrar el archivo del depósito queda en cola hasta que responda bien o diga que no existe; se reintenta en la siguiente sincronización.
+- Una foto que se quita mientras está bajando no se guarda.
 
 **Envío**
 - Cada fila lleva la `version` sobre la que se hizo. Si el servidor ya tiene otra, no la toca y no la devuelve: no se anota y se resuelve en la siguiente sincronización.
@@ -92,6 +101,7 @@ Las instalaciones antiguas sembraron los planes iniciales con ids aleatorios: en
 - Si los dos celulares crean **el mismo id** a la vez (solo posible con los planes iniciales en la primera unión), gana el segundo: el control de versión no compara al insertar. Conviene hacer la primera unión de uno y luego la del otro.
 - Todo se baja en cada sincronización; para el volumen de dos personas es suficiente.
 - La app no distingue a la vista un plan `soloAqui`.
+- Cada plan admite unas **450 veces** (contando las quitadas): pasado el límite de 12 000 bytes por fila, ese plan deja de subirse y la app lo cuenta entre los omitidos.
 
 ## Límites del plan gratuito
 - El proyecto [se pausa tras una semana sin actividad](https://supabase.com/docs/guides/platform/pausing-projects). La app sigue funcionando sin él; se reactiva desde el panel.
@@ -104,5 +114,5 @@ Las instalaciones antiguas sembraron los planes iniciales con ids aleatorios: en
 |---|---|---|
 | 1 | Esquema, políticas y pruebas de acceso | Aplicada |
 | 2 | Entrar, unión y envío de texto | En código, sin probar con dos celulares |
-| 3 | Fotos | Pendiente |
+| 3 | Fotos | En código, sin probar con dos celulares |
 | 4 | Cambios en vivo y estado de conexión | Pendiente |

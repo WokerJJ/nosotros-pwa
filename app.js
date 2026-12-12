@@ -184,7 +184,7 @@ function mover(kind, id) {
 
 function vZona() {
   const s = sesion();
-  return `<div class="note">${ICO.candado}${s ? `Conectado como ${esc(s.correo)}. Se comparte: planes, fechas, listas con enlaces, ahorros y notas «Compartida». Las notas privadas, las fotos y los audios se quedan en este celular.` : 'Todo esto vive solo en este celular. Conéctate para compartirlo con tu pareja.'} La copia exportada incluye las notas privadas y las fotos, pero no los audios.</div>` +
+  return `<div class="note">${ICO.candado}${s ? `Conectado como ${esc(s.correo)}. Se comparte: planes y sus fotos, fechas, listas con enlaces, ahorros y notas «Compartida». Las notas privadas y los audios se quedan en este celular.` : 'Todo esto vive solo en este celular. Conéctate para compartirlo con tu pareja.'} La copia exportada incluye las notas privadas y las fotos, pero no los audios.</div>` +
     `<div class="row">${s ? '<button class="btn main" id="sinc">Sincronizar</button><button class="btn" id="salir">Desconectar</button>' : '<button class="btn main" id="entrar">Conectar</button>'}</div><p class="estado" role="status">${esc(estadoSync)}</p>` +
     (S.notas.length ? S.notas.map(n => `<div class="it"><button class="t" data-e="${n.id}"><b>${esc(n.t)}</b><small><span class="vis${n.vis === 'Compartida' ? ' si' : ''}">${n.vis === 'Compartida' ? ICO.corazon + 'Compartida' : ICO.candado + 'Privada'}</span> ${esc(n.tag)}${n.txt ? ' · ' + esc(n.txt.slice(0, 80)) : ''}</small></button></div>`).join('') : '<div class="empty">Sin notas. Toca + para agregar.</div>') +
     `<div class="row"><button class="btn" id="exp">Exportar copia</button><button class="btn" id="imp">Importar copia</button><button class="btn" id="nom">Nosotros dos</button>${!danado && copias(ROTO).length ? botonRoto : ''}${copias(RESPALDO).length ? '<button class="btn" id="resp">Descargar respaldo previo</button>' : ''}</div><input type="file" id="file" accept="application/json" hidden>`;
@@ -207,8 +207,13 @@ function edit(kind, id, base = {}) {
     const dejaDeCompartir = it?.vis === 'Compartida' && datos.vis === 'Privada' && (sesion() || localStorage.getItem('nosotros.pareja'));
     if (it) {
       Object.assign(it, datos);
-      // Lo que ya estaba hecho cuenta como la primera vez.
-      if (cuenta && !it.repite) { it.repite = true; ponerVeces(it, it.done ? [`${it.hecho || hoyISO()}#${uid()}`] : []); }
+      // Las veces ya contadas se conservan; si no hay, lo que ya estaba hecho cuenta como la primera.
+      if (cuenta && !it.repite) {
+        it.repite = true;
+        // Id fijo: si los dos convierten el mismo plan, es una sola vez. Si ya se quitó, va con otro.
+        const fija = `${it.hecho || hoyISO()}#primera`, primera = it.quitadas?.includes(fija) ? `${fija.split('#')[0]}#${uid()}` : fija;
+        ponerVeces(it, it.veces?.length ? it.veces : it.done ? [primera] : []);
+      }
       else if (!cuenta && it.repite) it.repite = false;
     }
     else for (const t of kind === 'planes' ? lineas(datos.t) : [datos.t]) {
@@ -230,7 +235,10 @@ $('app').onclick = e => {
   }
   else if (t.closest('[data-menos]')) {
     const p = S.planes.find(x => x.id === t.closest('[data-menos]').dataset.menos);
-    if (confirm('¿Quitar la última vez?')) { ponerVeces(p, p.veces.slice(0, -1)); save(); render(); }
+    if (confirm('¿Quitar la última vez?')) {
+      p.quitadas = [...(p.quitadas || []), ...p.veces.slice(-1)]; // anotada, para que no vuelva al sincronizar
+      ponerVeces(p, p.veces.slice(0, -1)); save(); render();
+    }
   }
   else if (clicRecuerdos(t)) return;
   else if (f) { filtro = f.dataset.f; render(); }
@@ -315,8 +323,9 @@ async function ponerAlDia() {
     const r = await sincronizar(() => $('dlg').open ? null : S, (nuevo, sobran, primera) => {
       if (primera) apartar(RESPALDO, JSON.stringify(S)); // si no cabe, no se une nada
       S = normalizar(nuevo); save(); sobran.forEach(id => borrarArchivo(id).catch(() => {})); render();
-    }, () => confirm('Esta cuenta está unida a una pareja distinta a la de antes. ¿Compartir con ella lo que hay en este celular?'));
-    avisar(!r ? '' : r.rechazada ? 'No se subió nada y este celular quedó desconectado.' : r.omitidas ? `Sincronizado, salvo ${r.omitidas} elemento(s) con demasiado texto o que el servidor no aceptó.` : r.atrasadas ? 'Algo cambió mientras se subía: vuelve a sincronizar.' : `Sincronizado a las ${new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}.`);
+    }, () => confirm('Esta cuenta está unida a una pareja distinta a la de antes. ¿Compartir con ella lo que hay en este celular?'), id => S.planes.some(p => p.fotos.includes(id)));
+    if (r?.fotosBajadas && !$('dlg').open) render();
+    avisar(!r ? '' : r.rechazada ? 'No se subió nada y este celular quedó desconectado.' : r.omitidas ? `Sincronizado, salvo ${r.omitidas} elemento(s) con demasiado texto o que el servidor no aceptó.` : r.atrasadas ? 'Algo cambió mientras se subía: vuelve a sincronizar.' : r.fotosPendientes ? `Sincronizado. ${r.fotosPendientes} foto(s) quedan para la próxima.` : `Sincronizado a las ${new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}.`);
   } catch (e) {
     avisar(e.sinPareja ? 'Esta cuenta todavía no está unida a una pareja.' : !sesion() ? 'La sesión venció: vuelve a conectarte.' : 'No se pudo sincronizar. Revisa el internet e inténtalo de nuevo.');
   } finally { enCurso = false; }

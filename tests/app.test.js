@@ -462,10 +462,11 @@ test('conectar desde Mi zona sube lo compartido y deja fuera las notas privadas'
 
 // Supabase de mentira: sesión, pareja y la tabla `elementos` en memoria.
 function servidorFalso() {
-  const srv = { filas: new Map(), pedidos: [], pareja: 'pa', vencida: false, falla: null };
+  const srv = { filas: new Map(), deposito: new Map(), pedidos: [], pareja: 'pa', vencida: false, falla: null };
   const respuesta = (status, v) => ({ ok: status < 300, status, text: async () => v === undefined ? '' : JSON.stringify(v) });
   srv.fetch = async (url, o = {}) => {
     if (url.startsWith('data:')) return { blob: async () => ({ data: url }) };
+    if (url.includes('/storage/')) return archivo(url.split('/object/')[1].replace(/^authenticated\//, ''), url, o);
     const cuerpo = o.body && JSON.parse(o.body);
     srv.pedidos.push({ url, cuerpo, cabeceras: o.headers });
     const fallo = srv.falla?.(url, cuerpo);
@@ -478,6 +479,15 @@ function servidorFalso() {
     for (const f of hechas) srv.filas.set(f.id, { ...structuredClone(f), version: srv.filas.has(f.id) ? f.version + 1 : f.version });
     return respuesta(201, hechas.map(f => ({ id: f.id })));
   };
+  // El depósito de fotos: subir dos veces la misma da 409 y borrar lo que no está, 404.
+  function archivo(ruta, url, { method = 'GET', body }) {
+    srv.pedidos.push({ url, method, ruta });
+    const fallo = srv.falla?.(url, undefined, method);
+    if (fallo) return respuesta(fallo);
+    if (method === 'POST') { if (srv.deposito.has(ruta)) return respuesta(409); srv.deposito.set(ruta, body); return respuesta(200, {}); }
+    if (method === 'DELETE') return respuesta(srv.deposito.delete(ruta) ? 200 : 404);
+    return srv.deposito.has(ruta) ? { ok: true, status: 200, blob: async () => srv.deposito.get(ruta) } : respuesta(404);
+  }
   return srv;
 }
 const sesionDe = (extra = {}) => JSON.stringify({ usuario: 'u', correo: 'a@prueba.test', token: 't', renovar: 'r', vence: 4e12, ...extra });
@@ -808,4 +818,226 @@ test('un plan que se repite cuenta cada toque y permite quitar la última', () =
   a.pulsar({ menos: 'h' });
   p = a.estado().planes[0];
   assert.deepStrictEqual([p.veces.length, p.done, p.hecho], [0, false, '']);
+});
+
+test('al sincronizar sube las fotos que faltan allá y baja las que faltan aquí', async () => {
+  const llamadas = [], json = v => ({ ok: true, status: 200, text: async () => v === undefined ? '' : JSON.stringify(v) });
+  const fetch = async (url, o = {}) => {
+    if (url.includes('grant_type=password')) return json({ access_token: 't', refresh_token: 'r', expires_in: 3600, user: { id: 'u', email: 'a@prueba.test' } });
+    if (url.includes('/miembros')) return json([{ pareja_id: 'pa' }]);
+    if (url.includes('/storage/')) {
+      llamadas.push(`${o.method || 'GET'} ${url.split('/object/')[1]}`);
+      return o.method === 'POST' ? json({}) : { ok: true, status: 200, blob: async () => ({ data: 'de-ella' }) };
+    }
+    if (o.body) return json(JSON.parse(o.body).map(f => ({ id: f.id })));
+    return json([{ id: 'suya', tipo: 'foto', padre_id: 'p', datos: {}, borrado: false, version: 1 }]);
+  };
+  const d = datos();
+  d.planes = [{ id: 'p', cat: 'C', t: 'X', done: false, fecha: '', notas: '', hecho: '', fotos: ['mia'], canciones: [] }];
+  const a = montar({ datos: d, globales: { fetch, TextEncoder } });
+  a.archivos.set('mia', { data: 'mi-foto' });
+  a.ir('zona'); a.pulsar({}, 'entrar'); a.enviar({ correo: 'a@prueba.test', clave: 'solo-de-prueba' });
+  await esperar(); await esperar();
+  assert.deepStrictEqual(llamadas.sort(), ['GET authenticated/fotos/pa/suya.jpg', 'POST fotos/pa/mia.jpg']);
+  assert.deepStrictEqual(a.archivos.get('suya'), { data: 'de-ella' });
+  assert.deepStrictEqual([...a.estado().planes[0].fotos].sort(), ['mia', 'suya']);
+});
+
+const enDeposito = id => `fotos/pa/${id}.jpg`;
+const subidasA = (srv, id) => srv.pedidos.filter(p => p.method === 'POST' && p.ruta === enDeposito(id)).length;
+// La pareja borra esas filas y, como hace su celular, también el archivo.
+function borraLaPareja(srv, ...ids) {
+  for (const id of ids) {
+    const f = srv.filas.get(id);
+    srv.filas.set(id, { ...f, datos: {}, borrado: true, version: f.version + 1 });
+    srv.deposito.delete(enDeposito(id));
+  }
+}
+async function conFotoSubida(srv) {
+  const a = montar({ datos: { ...conPlan(), planes: [{ id: 'p', t: 'Cena', cat: 'x', fotos: ['f1'] }] }, globales: { fetch: (...x) => srv.fetch(...x) } });
+  a.archivos.set('f1', { data: foto });
+  a.almacen['nosotros.sesion'] = sesionDe();
+  await sincronizarYa(a);
+  assert.ok(srv.deposito.has(enDeposito('f1')));
+  return a;
+}
+
+test('una foto que revive porque aquí se editó el plan se vuelve a subir', async () => {
+  const srv = servidorFalso(), a = await conFotoSubida(srv);
+  borraLaPareja(srv, 'p', 'f1');
+  a.ver("S.planes[0].notas = 'sigue'; save()");
+  await sincronizarYa(a);
+  assert.strictEqual(srv.filas.get('f1').borrado, false);
+  assert.ok(srv.deposito.has(enDeposito('f1')));
+});
+
+test('una foto que la pareja borró y vuelve con una copia importada se vuelve a subir', async () => {
+  const srv = servidorFalso(), a = await conFotoSubida(srv);
+  borraLaPareja(srv, 'f1');
+  await sincronizarYa(a);
+  assert.deepStrictEqual(a.estado().planes[0].fotos, []);
+  assert.deepStrictEqual(JSON.parse(a.almacen['nosotros.fotos']).ids, []);
+  await importar(a, { ...conPlan(), planes: [{ id: 'p', t: 'Cena', cat: 'x', fotos: ['f1'] }], archivos: { f1: foto } });
+  await esperar();
+  await sincronizarYa(a);
+  assert.ok(srv.deposito.has(enDeposito('f1')));
+  await sincronizarYa(a);
+  assert.strictEqual(subidasA(srv, 'f1'), 2, 'ya subida, no se repite');
+});
+
+const conRepetible = extra => ({ ...datos(), planes: [{ id: 'h', cat: 'Citas románticas', t: 'Helado', done: false, fecha: '', notas: '', hecho: '', fotos: [], canciones: [], repite: true, veces: [], ...extra }] });
+function cambiarRepite(a, repite) {
+  // El diálogo llega relleno: la fecha en que se hizo viaja de vuelta tal cual.
+  const hecho = a.estado().planes[0].hecho;
+  a.ver('edit("planes", "h")');
+  a.enviar({ t: 'Helado', cat: 'Citas románticas', hecho, repite });
+  return a.estado().planes[0];
+}
+const SE_REPITE = 'Sí, contar cada vez', UNA_SOLA = 'No, se hace una vez';
+
+test('volver a activar "¿Se repite?" conserva las veces', () => {
+  const veces = ['2030-01-01#aa', '2030-02-01#bb'];
+  const a = montar({ datos: conRepetible({ veces, done: true, hecho: '2030-02-01' }) });
+  cambiarRepite(a, UNA_SOLA);
+  const p = cambiarRepite(a, SE_REPITE);
+  assert.deepStrictEqual([p.veces, p.done, p.hecho], [veces, true, '2030-02-01']);
+});
+
+test('quitar la última vez la deja anotada como quitada', () => {
+  const a = montar({ datos: conRepetible({ veces: ['2030-01-01#aa', '2030-02-01#bb'], done: true, hecho: '2030-02-01' }) });
+  a.pulsar({ menos: 'h' });
+  assert.deepStrictEqual([a.estado().planes[0].veces, a.estado().planes[0].quitadas], [['2030-01-01#aa'], ['2030-02-01#bb']]);
+});
+
+const borrados = srv => srv.pedidos.filter(p => p.method === 'DELETE').length;
+const porBorrar = a => JSON.parse(a.almacen['nosotros.borrar'] || '{"ids":[]}').ids;
+const quitarFoto = a => a.ver('S.planes[0].fotos = []; save()');
+
+test('quitar una foto borra su archivo del depósito', async () => {
+  const srv = servidorFalso(), a = await conFotoSubida(srv);
+  quitarFoto(a);
+  await sincronizarYa(a);
+  assert.ok(!srv.deposito.has(enDeposito('f1')));
+  assert.deepStrictEqual(porBorrar(a), []);
+});
+
+test('si el depósito falla al borrar, se reintenta en la próxima sincronización', async () => {
+  for (const falla of [500, 403, 'sin red']) {
+    const srv = servidorFalso(), a = await conFotoSubida(srv);
+    srv.falla = (url, cuerpo, method) => { if (method !== 'DELETE') return null; if (falla === 'sin red') throw new Error(falla); return falla; };
+    quitarFoto(a);
+    await sincronizarYa(a);
+    assert.deepStrictEqual(porBorrar(a), ['f1'], String(falla));
+    srv.falla = null;
+    await sincronizarYa(a);
+    assert.ok(!srv.deposito.has(enDeposito('f1')), String(falla));
+    assert.deepStrictEqual(porBorrar(a), []);
+    await sincronizarYa(a);
+    assert.strictEqual(borrados(srv), 2, 'ya borrado, no se repite');
+  }
+});
+
+test('si el archivo ya no está en el depósito, sale de la cola', async () => {
+  const comoSupabase = { ok: false, status: 400, text: async () => '{"statusCode":"404","error":"not_found","message":"Object not found"}' };
+  for (const respuesta of [null, comoSupabase]) {
+    const srv = servidorFalso(), a = await conFotoSubida(srv), original = srv.fetch;
+    srv.deposito.clear();
+    if (respuesta) srv.fetch = async (url, o = {}) => o.method === 'DELETE' ? respuesta : original(url, o);
+    quitarFoto(a);
+    await sincronizarYa(a);
+    assert.deepStrictEqual(porBorrar(a), []);
+  }
+});
+
+test('una foto revivida antes del reintento no se borra del depósito', async () => {
+  const srv = servidorFalso(), a = await conFotoSubida(srv);
+  srv.falla = (url, cuerpo, method) => method === 'DELETE' && 500;
+  quitarFoto(a);
+  await sincronizarYa(a);
+  srv.falla = null;
+  srv.filas.set('f1', { ...srv.filas.get('f1'), borrado: false, version: 3 }); // la pareja la restauró
+  await sincronizarYa(a);
+  assert.ok(srv.deposito.has(enDeposito('f1')));
+  assert.deepStrictEqual(porBorrar(a), []);
+});
+
+test('si se corta justo al subir la fila borrada, el archivo queda en la cola', async () => {
+  const srv = servidorFalso(), a = await conFotoSubida(srv);
+  const soltar = retener(srv, (url, o) => url.includes('on_conflict') && o.body.includes('"f1"'));
+  quitarFoto(a);
+  await sincronizarYa(a);
+  a.oyentes.storage({ key: 'nosotros.v1' });
+  soltar(); await esperar();
+  assert.deepStrictEqual(porBorrar(a), ['f1']);
+});
+
+const hecho = () => conRepetible({ repite: false, done: true, hecho: '2030-01-05' });
+
+test('convertir un plan hecho cuenta la primera vez con el mismo id en los dos celulares', () => {
+  const [a, b] = [0, 1].map(() => cambiarRepite(montar({ datos: hecho() }), SE_REPITE));
+  assert.deepStrictEqual(a.veces, ['2030-01-05#primera']);
+  assert.deepStrictEqual(b.veces, a.veces);
+  assert.deepStrictEqual([a.done, a.hecho], [true, '2030-01-05']);
+});
+
+test('si la primera vez ya se había quitado, la nueva lleva otro id', () => {
+  const a = montar({ datos: conRepetible({ repite: false, done: true, hecho: '2030-01-05', quitadas: ['2030-01-05#primera'] }) });
+  const p = cambiarRepite(a, SE_REPITE);
+  assert.strictEqual(p.veces.length, 1);
+  assert.notStrictEqual(p.veces[0], '2030-01-05#primera');
+});
+
+test('una foto que se quitó mientras bajaba no se guarda', async () => {
+  const srv = servidorFalso();
+  srv.filas.set('p', { id: 'p', tipo: 'plan', padre_id: null, borrado: false, version: 1, datos: { cat: 'x', t: 'Cena' } });
+  srv.filas.set('suya', { id: 'suya', tipo: 'foto', padre_id: 'p', datos: {}, borrado: false, version: 1 });
+  srv.deposito.set(enDeposito('suya'), { data: foto });
+  const soltar = retener(srv, url => url.includes('/storage/'));
+  const a = await conectado(srv, { ...conPlan(), planes: [] });
+  assert.deepStrictEqual(a.estado().planes[0].fotos, ['suya']);
+  quitarFoto(a);
+  soltar(); await esperar();
+  assert.ok(!a.archivos.has('suya'));
+  assert.deepStrictEqual(JSON.parse(a.almacen['nosotros.fotos']).ids, []);
+});
+
+test('borrar una foto desde el visor la quita del plan, del celular y del depósito', async () => {
+  const srv = servidorFalso(), a = await conFotoSubida(srv);
+  a.pulsar({ plan: 'p' });
+  a.pulsar({ foto: 'f1' });
+  a.$('dlg').querySelector('#quitar').onclick();
+  assert.match(a.mensajes.join(), /También se borra en el celular de tu pareja/);
+  await sincronizarYa(a);
+  assert.deepStrictEqual(a.estado().planes[0].fotos, []);
+  assert.ok(!a.archivos.has('f1') && !srv.deposito.has(enDeposito('f1')));
+});
+
+test('una foto que ya está en el depósito (409) cuenta como subida', async () => {
+  const dentroDe400 = { ok: false, status: 400, text: async () => '{"statusCode":"409","error":"Duplicate"}' };
+  for (const respuesta of [null, dentroDe400]) {
+    const srv = servidorFalso(), original = srv.fetch;
+    srv.deposito.set(enDeposito('f1'), { data: foto });
+    if (respuesta) srv.fetch = async (url, o = {}) => url.includes('/storage/') && o.method === 'POST' ? respuesta : original(url, o);
+    const a = montar({ datos: conFotos(['f1']), globales: { fetch: (...x) => srv.fetch(...x) } });
+    a.archivos.set('f1', { data: foto });
+    a.almacen['nosotros.sesion'] = sesionDe();
+    await sincronizarYa(a);
+    assert.deepStrictEqual(JSON.parse(a.almacen['nosotros.fotos']).ids, ['f1']);
+    assert.match(a.$('app').innerHTML, /Sincronizado a las/);
+  }
+});
+
+test('enviar fotos abre el menú de compartir; si se cancela no descarga y sin menú descarga', async () => {
+  const cancelar = Object.assign(new Error('cancelado'), { name: 'AbortError' });
+  for (const caso of ['compartir', 'cancelar', 'sin menú']) {
+    const compartidos = [], bajadas = [];
+    const navigator = caso === 'sin menú' ? {} : { canShare: () => true, share: async x => { if (caso === 'cancelar') throw cancelar; compartidos.push(x); } };
+    const a = montar({ datos: conFotos(['f1', 'f2']), navigator, globales: { File: class { constructor(partes, nombre) { this.name = nombre; } } } });
+    a.ctx.document.createElement = () => ({ click() { bajadas.push(this.download); } });
+    a.archivos.set('f1', { data: foto }); a.archivos.set('f2', { data: foto });
+    await a.ver('enviarFotos(S.planes[0])');
+    const nombres = ['Cena 1.jpg', 'Cena 2.jpg'];
+    assert.deepStrictEqual(compartidos.flatMap(x => x.files.map(f => f.name)), caso === 'compartir' ? nombres : [], caso);
+    assert.deepStrictEqual(bajadas, caso === 'sin menú' ? nombres : [], caso);
+  }
 });
