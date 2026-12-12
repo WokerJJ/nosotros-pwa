@@ -260,7 +260,7 @@ const deposito = (token, ruta, opciones = {}) => fetch(`${SUPABASE}/storage/v1/o
 // Sube las fotos que faltan allá, baja las que faltan aquí y borra las de la cola.
 // Una foto que falla no frena las demás: se intenta en la próxima sincronización.
 // `muertas`: llegaron borradas; su archivo ya no cuenta como subido, por si la foto revive.
-async function moverFotos(token, pareja, S, muertas, cortada) {
+async function moverFotos(token, pareja, S, muertas, sigue, cortada) {
   const vigentes = S.planes.filter(p => !p.soloAqui).flatMap(p => p.fotos);
   const subidas = idsDe(SUBIDAS, pareja), cola = idsDe(BORRAR, pareja), ruta = id => `fotos/${pareja}/${id}.jpg`;
   let bajadas = 0, pendientes = 0;
@@ -291,6 +291,7 @@ async function moverFotos(token, pareja, S, muertas, cortada) {
         if (!res.ok) { pendientes++; continue; } // la pareja aún no la ha subido
         const foto = await res.blob();
         if (cortada()) break;
+        if (!sigue(id)) continue; // se quitó mientras bajaba
         await guardarArchivo(id, foto); subidas.add(id); bajadas++;
       }
     } catch (e) { pendientes++; }
@@ -304,7 +305,8 @@ async function moverFotos(token, pareja, S, muertas, cortada) {
 
 // Baja todo, lo une con lo de este celular y sube lo que cambió.
 // `local` entrega S en el momento de unir (no antes de la red) y `aplicarUnion` lo guarda.
-async function sincronizar(local, aplicarUnion, confirmarPareja) {
+// `sigue(id)` dice si la foto todavía está en lo que hay ahora en pantalla.
+async function sincronizar(local, aplicarUnion, confirmarPareja, sigue) {
   const generacionInicial = generacion, cortada = () => generacion !== generacionInicial;
   const token = await tokenVigente();
   if (cortada()) return null;
@@ -359,7 +361,7 @@ async function sincronizar(local, aplicarUnion, confirmarPareja) {
     }
   }
   const muertas = remotas.filter(f => f.tipo === 'foto' && f.borrado).map(f => f.id);
-  const fotos = await moverFotos(token, mio.pareja_id, r.S, muertas, cortada);
+  const fotos = await moverFotos(token, mio.pareja_id, r.S, muertas, sigue, cortada);
   if (cortada()) return null;
   return { subidas, atrasadas, omitidas: grandes.length + rechazadas.size, fotosBajadas: fotos.bajadas, fotosPendientes: fotos.pendientes };
 }

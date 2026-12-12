@@ -208,7 +208,12 @@ function edit(kind, id, base = {}) {
     if (it) {
       Object.assign(it, datos);
       // Las veces ya contadas se conservan; si no hay, lo que ya estaba hecho cuenta como la primera.
-      if (cuenta && !it.repite) { it.repite = true; ponerVeces(it, it.veces?.length ? it.veces : it.done ? [`${it.hecho || hoyISO()}#${uid()}`] : []); }
+      if (cuenta && !it.repite) {
+        it.repite = true;
+        // Id fijo: si los dos convierten el mismo plan, es una sola vez. Si ya se quitó, va con otro.
+        const fija = `${it.hecho || hoyISO()}#primera`, primera = it.quitadas?.includes(fija) ? `${fija.split('#')[0]}#${uid()}` : fija;
+        ponerVeces(it, it.veces?.length ? it.veces : it.done ? [primera] : []);
+      }
       else if (!cuenta && it.repite) it.repite = false;
     }
     else for (const t of kind === 'planes' ? lineas(datos.t) : [datos.t]) {
@@ -318,7 +323,7 @@ async function ponerAlDia() {
     const r = await sincronizar(() => $('dlg').open ? null : S, (nuevo, sobran, primera) => {
       if (primera) apartar(RESPALDO, JSON.stringify(S)); // si no cabe, no se une nada
       S = normalizar(nuevo); save(); sobran.forEach(id => borrarArchivo(id).catch(() => {})); render();
-    }, () => confirm('Esta cuenta está unida a una pareja distinta a la de antes. ¿Compartir con ella lo que hay en este celular?'));
+    }, () => confirm('Esta cuenta está unida a una pareja distinta a la de antes. ¿Compartir con ella lo que hay en este celular?'), id => S.planes.some(p => p.fotos.includes(id)));
     if (r?.fotosBajadas && !$('dlg').open) render();
     avisar(!r ? '' : r.rechazada ? 'No se subió nada y este celular quedó desconectado.' : r.omitidas ? `Sincronizado, salvo ${r.omitidas} elemento(s) con demasiado texto o que el servidor no aceptó.` : r.atrasadas ? 'Algo cambió mientras se subía: vuelve a sincronizar.' : r.fotosPendientes ? `Sincronizado. ${r.fotosPendientes} foto(s) quedan para la próxima.` : `Sincronizado a las ${new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}.`);
   } catch (e) {

@@ -909,9 +909,11 @@ test('una foto que la pareja borró y vuelve con una copia importada se vuelve a
 });
 
 const conRepetible = extra => ({ ...datos(), planes: [{ id: 'h', cat: 'Citas románticas', t: 'Helado', done: false, fecha: '', notas: '', hecho: '', fotos: [], canciones: [], repite: true, veces: [], ...extra }] });
-function cambiarRepite(a, repite, id = 'h') {
-  a.ver(`edit("planes", "${id}")`);
-  a.enviar({ t: 'Helado', cat: 'Citas románticas', repite });
+function cambiarRepite(a, repite) {
+  // El diálogo llega relleno: la fecha en que se hizo viaja de vuelta tal cual.
+  const hecho = a.estado().planes[0].hecho;
+  a.ver('edit("planes", "h")');
+  a.enviar({ t: 'Helado', cat: 'Citas románticas', hecho, repite });
   return a.estado().planes[0];
 }
 const SE_REPITE = 'Sí, contar cada vez', UNA_SOLA = 'No, se hace una vez';
@@ -990,4 +992,34 @@ test('si se corta justo al subir la fila borrada, el archivo queda en la cola', 
   a.oyentes.storage({ key: 'nosotros.v1' });
   soltar(); await esperar();
   assert.deepStrictEqual(porBorrar(a), ['f1']);
+});
+
+const hecho = () => conRepetible({ repite: false, done: true, hecho: '2030-01-05' });
+
+test('convertir un plan hecho cuenta la primera vez con el mismo id en los dos celulares', () => {
+  const [a, b] = [0, 1].map(() => cambiarRepite(montar({ datos: hecho() }), SE_REPITE));
+  assert.deepStrictEqual(a.veces, ['2030-01-05#primera']);
+  assert.deepStrictEqual(b.veces, a.veces);
+  assert.deepStrictEqual([a.done, a.hecho], [true, '2030-01-05']);
+});
+
+test('si la primera vez ya se había quitado, la nueva lleva otro id', () => {
+  const a = montar({ datos: conRepetible({ repite: false, done: true, hecho: '2030-01-05', quitadas: ['2030-01-05#primera'] }) });
+  const p = cambiarRepite(a, SE_REPITE);
+  assert.strictEqual(p.veces.length, 1);
+  assert.notStrictEqual(p.veces[0], '2030-01-05#primera');
+});
+
+test('una foto que se quitó mientras bajaba no se guarda', async () => {
+  const srv = servidorFalso();
+  srv.filas.set('p', { id: 'p', tipo: 'plan', padre_id: null, borrado: false, version: 1, datos: { cat: 'x', t: 'Cena' } });
+  srv.filas.set('suya', { id: 'suya', tipo: 'foto', padre_id: 'p', datos: {}, borrado: false, version: 1 });
+  srv.deposito.set(enDeposito('suya'), { data: foto });
+  const soltar = retener(srv, url => url.includes('/storage/'));
+  const a = await conectado(srv, { ...conPlan(), planes: [] });
+  assert.deepStrictEqual(a.estado().planes[0].fotos, ['suya']);
+  quitarFoto(a);
+  soltar(); await esperar();
+  assert.ok(!a.archivos.has('suya'));
+  assert.deepStrictEqual(JSON.parse(a.almacen['nosotros.fotos']).ids, []);
 });
