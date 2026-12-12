@@ -15,7 +15,7 @@ function elemento() {
     get innerHTML() { return html; }, set innerHTML(v) { html = v; hijos = {}; },
     querySelector(s) { return hijos[s] ||= elemento(); },
     setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; },
-    showModal() { this.open = true; }, close() { this.open = false; }, click() {}, focus() { this.enfocado++; }
+    showModal() { this.open = true; }, close() { this.open = false; this.onclose?.(); }, click() {}, focus() { this.enfocado++; }
   };
 }
 
@@ -23,7 +23,7 @@ function montar({ datos, crudo, hoy = '2030-03-10', almacen = {} } = {}) {
   if (datos) almacen['nosotros.v1'] = JSON.stringify(datos);
   if (crudo) almacen['nosotros.v1'] = crudo;
   const ids = {}, nav = ['planes', 'fechas', 'presu', 'zona'].map(t => Object.assign(elemento(), { dataset: { t } }));
-  const app = { almacen, hoy, lleno: false, respuesta: true, mensajes: [], descargas: [], oyentes: {} };
+  const app = { controles: {}, almacen, hoy, lleno: false, respuesta: true, mensajes: [], descargas: [], oyentes: {} };
   const Reloj = class extends Date { constructor(...a) { super(...(a.length ? a : [app.hoy + 'T12:00:00'])); } };
   const $ = id => ids[id] ||= elemento();
   const ctx = vm.createContext({
@@ -32,7 +32,7 @@ function montar({ datos, crudo, hoy = '2030-03-10', almacen = {} } = {}) {
     Blob: class { constructor(p) { this.texto = p.join(''); } },
     URL: { createObjectURL: b => { app.descargas.push(b.texto); return 'blob:x'; }, revokeObjectURL() {} },
     addEventListener: (t, f) => { app.oyentes[t] = f; },
-    document: { getElementById: $, querySelectorAll: () => nav, createElement: elemento, activeElement: null, addEventListener: (t, f) => { app.oyentes[t] = f; } },
+    document: { getElementById: $, querySelector: s => (app.controles[s] ||= elemento()), querySelectorAll: () => nav, createElement: elemento, activeElement: null, addEventListener: (t, f) => { app.oyentes[t] = f; } },
     localStorage: {
       getItem: k => k in almacen ? almacen[k] : null,
       setItem: (k, v) => { if (app.lleno) throw new Error('QuotaExceededError'); almacen[k] = String(v); },
@@ -180,4 +180,18 @@ test('en el detalle de un presupuesto el botón + agrega un aporte y no hay otro
   assert.match(a.$('dlg').innerHTML, /<h3[^>]*>Aporte</);
   a.ir('planes');
   assert.strictEqual(a.$('fab').attrs['aria-label'], 'Agregar');
+});
+
+test('redibujar conserva el scroll de los chips y devuelve el foco', () => {
+  const a = montar({ datos: datos() });
+  a.$('app').querySelector('.chips').scrollLeft = 120;
+  a.ctx.document.activeElement = { id: '', dataset: { f: 'Sueños por cumplir' } };
+  a.pulsar({ f: 'Sueños por cumplir' });
+  assert.strictEqual(a.$('app').querySelector('.chips').scrollLeft, 120);
+  assert.strictEqual(a.controles['[data-f="Sueños por cumplir"]']?.enfocado, 1);
+  a.ctx.document.activeElement = { id: 'fab', dataset: {} };
+  a.ver('edit("notas")');
+  a.ctx.document.activeElement = null;
+  a.enviar({ t: 'Nota' });
+  assert.strictEqual(a.controles['#fab']?.enfocado, 1);
 });

@@ -51,9 +51,18 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const hoyISO = () => iso(new Date());
 let diaPintado; // día con el que se dibujó la pantalla
 
+// --- foco: cada redibujo reemplaza los controles ---
+function selector(el) {
+  if (!el || !el.dataset) return '';
+  if (el.id) return `#${el.id}`;
+  return Object.entries(el.dataset).map(([k, v]) => `[data-${k}="${v.replace(/["\\]/g, '\\$&')}"]`).join('');
+}
+const enfocar = s => { if (s) document.querySelector(s)?.focus({ preventScroll: true }); };
+
 // --- diálogo genérico: campos [{k,label,type,opts}] ---
 function form(title, fields, v, onSave, onDel) {
-  const d = $('dlg');
+  const d = $('dlg'), origen = selector(document.activeElement);
+  d.onclose = () => enfocar(origen);
   d.innerHTML = `<form method="dialog"><h3>${esc(title)}</h3>` + fields.map(f => {
     const val = esc(v[f.k] ?? '');
     const inp = f.type === 'textarea' ? `<textarea name="${f.k}">${val}</textarea>`
@@ -78,6 +87,7 @@ function form(title, fields, v, onSave, onDel) {
 // --- vistas ---
 function render() {
   diaPintado = hoyISO();
+  const foco = selector(document.activeElement), scrollChips = $('app').querySelector('.chips')?.scrollLeft;
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
   $('h1').textContent = S.nombre ? `Hola, ${S.nombre} 💜` : 'Nosotros 💜';
   const ini = S.fechas.find(f => f.id === 'inicio');
@@ -87,6 +97,9 @@ function render() {
   const aviso = danado ? `<div class="note" role="alert">⚠️ No pudimos leer tus datos guardados. Apartamos una copia sin cambios: descárgala antes de seguir.<div class="row">${botonRoto}</div></div>` : '';
   $('fab').setAttribute('aria-label', tab === 'presu' && S.presupuestos.some(p => p.id === abierto) ? 'Agregar aporte' : 'Agregar');
   $('app').innerHTML = aviso + { planes: vPlanes, fechas: vFechas, presu: vPresu, zona: vZona }[tab]();
+  const chips = $('app').querySelector('.chips');
+  if (chips && scrollChips) chips.scrollLeft = scrollChips;
+  enfocar(foco);
 }
 function vPlanes() {
   const hechos = S.planes.filter(p => p.done).length, n = S.planes.length;
