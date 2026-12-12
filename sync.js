@@ -178,22 +178,26 @@ async function tokenVigente() {
 async function bajar(token) {
   const todas = [];
   for (;;) {
-    const parte = await pedir(`/rest/v1/elementos?select=id,tipo,padre_id,datos,borrado&order=id&limit=1000&offset=${todas.length}`, { token });
+    const parte = await pedir(`/rest/v1/elementos?select=id,tipo,padre_id,datos,borrado,version&order=id&limit=1000&offset=${todas.length}`, { token });
     todas.push(...parte);
     if (parte.length < 1000) return todas;
   }
 }
 
-// Sube un lote y devuelve las filas aceptadas. Ante un 400 lo parte, para que una fila mala no frene las demás.
+// Sube un lote. `hechas`: las que entraron (el servidor calla las de versión vieja). `malas`: las que rechaza
+// con 400; ante ese error se parte el lote, para que una fila mala no frene las demás.
 async function subirLote(token, lote, cortada) {
   try {
-    await pedir('/rest/v1/elementos?on_conflict=pareja_id,id', { token, cuerpo: lote, cabeceras: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
-    return lote;
+    const dentro = await pedir('/rest/v1/elementos?on_conflict=pareja_id,id&select=id', { token, cuerpo: lote, cabeceras: { Prefer: 'resolution=merge-duplicates,return=representation' } });
+    const ids = new Set(dentro.map(f => f.id));
+    return { hechas: lote.filter(f => ids.has(f.id)), malas: [] };
   } catch (e) {
     if (e.status !== 400) throw e;
-    if (lote.length === 1 || cortada()) return [];
+    if (lote.length === 1) return { hechas: [], malas: lote };
+    if (cortada()) return { hechas: [], malas: [] };
     const m = lote.length >> 1;
-    return [...await subirLote(token, lote.slice(0, m), cortada), ...await subirLote(token, lote.slice(m), cortada)];
+    const a = await subirLote(token, lote.slice(0, m), cortada), b = await subirLote(token, lote.slice(m), cortada);
+    return { hechas: [...a.hechas, ...b.hechas], malas: [...a.malas, ...b.malas] };
   }
 }
 
@@ -220,7 +224,9 @@ async function sincronizar(local, aplicarUnion) {
   const grandes = r.subir.filter(f => new TextEncoder().encode(JSON.stringify(f.datos)).length > 12000);
   const omitidos = new Set(grandes.map(f => f.id));
   const fuera = f => omitidos.has(f.id) || omitidos.has(f.padre_id); // ni los hijos de un contenedor omitido
-  const filas = r.subir.filter(f => !fuera(f)).map(f => ({ pareja_id: mio.pareja_id, id: f.id, tipo: f.tipo, padre_id: f.padre_id, datos: f.datos, borrado: f.borrado }));
+  // Cada fila dice sobre qué versión se hizo; las nuevas empiezan en 1.
+  const versiones = new Map(remotas.map(f => [f.id, f.version]));
+  const filas = r.subir.filter(f => !fuera(f)).map(f => ({ pareja_id: mio.pareja_id, id: f.id, tipo: f.tipo, padre_id: f.padre_id, datos: f.datos, borrado: f.borrado, version: versiones.get(f.id) ?? 1 }));
   // La base se guarda por partes, para que un corte no haga olvidar lo ya recibido o subido.
   // Lo pendiente conserva la base anterior: sigue pendiente, no "nuevo".
   const ids = { ...r.base };
@@ -228,21 +234,22 @@ async function sincronizar(local, aplicarUnion) {
   const anotar = () => localStorage.setItem(BASE, JSON.stringify({ usuario, pareja: mio.pareja_id, ids }));
   anotar();
   const rechazadas = new Set();
-  let subidas = 0;
+  let subidas = 0, atrasadas = 0;
   // Primero los contenedores: si el servidor rechaza uno, sus hijos no se suben.
   for (const grupo of [filas.filter(f => !f.padre_id), filas.filter(f => f.padre_id)]) {
     const cola = grupo.filter(f => !rechazadas.has(f.padre_id));
     for (let i = 0; i < cola.length; i += 500) {
       if (cortada()) return null;
-      const lote = cola.slice(i, i + 500), hechas = await subirLote(token, lote, cortada);
+      const lote = cola.slice(i, i + 500), { hechas, malas } = await subirLote(token, lote, cortada);
       if (cortada()) return null;
-      lote.filter(f => !hechas.includes(f)).forEach(f => rechazadas.add(f.id));
+      malas.forEach(f => rechazadas.add(f.id));
+      atrasadas += lote.length - hechas.length - malas.length; // no se anotan: se resuelven en la próxima
       hechas.forEach(({ id }) => { if (id in r.base) ids[id] = r.base[id]; else delete ids[id]; });
       subidas += hechas.length;
       anotar();
     }
   }
-  return { subidas, omitidas: grandes.length + rechazadas.size };
+  return { subidas, atrasadas, omitidas: grandes.length + rechazadas.size };
 }
 
 if (typeof module !== 'undefined') module.exports = { aFilas, unir, firma };

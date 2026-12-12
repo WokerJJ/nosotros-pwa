@@ -444,7 +444,7 @@ test('conectar desde Mi zona sube lo compartido y deja fuera las notas privadas'
     pedidos.push({ url, cuerpo: o.body && JSON.parse(o.body) });
     if (url.includes('grant_type=password')) return respuesta(true, { access_token: 't', refresh_token: 'r', expires_in: 3600, user: { id: 'u', email: 'a@prueba.test' } });
     if (url.includes('/miembros')) return respuesta(true, [{ pareja_id: 'pa' }]);
-    return respuesta(true, o.body ? undefined : []);
+    return respuesta(true, o.body ? JSON.parse(o.body) : []);
   };
   const d = datos();
   d.notas = [{ id: 'n', t: 'Secreto', tag: 'De ti', txt: '', vis: 'Privada' }];
@@ -474,8 +474,8 @@ function servidorFalso() {
     if (url.includes('/auth/v1/logout')) return respuesta(204);
     if (url.includes('/miembros')) return respuesta(200, [{ pareja_id: srv.pareja }]);
     if (!cuerpo) return respuesta(200, [...srv.filas.values()].map(f => structuredClone(f)));
-    const hechas = cuerpo.filter(f => !srv.filas.has(f.id) || f.version === undefined || srv.filas.get(f.id).version === f.version);
-    for (const f of hechas) srv.filas.set(f.id, { ...structuredClone(f), ...(f.version !== undefined && { version: srv.filas.has(f.id) ? f.version + 1 : f.version }) });
+    const hechas = cuerpo.filter(f => !srv.filas.has(f.id) || srv.filas.get(f.id).version === f.version);
+    for (const f of hechas) srv.filas.set(f.id, { ...structuredClone(f), version: srv.filas.has(f.id) ? f.version + 1 : f.version });
     return respuesta(201, hechas.map(f => ({ id: f.id })));
   };
   return srv;
@@ -484,7 +484,7 @@ const sesionDe = (extra = {}) => JSON.stringify({ usuario: 'u', correo: 'a@prueb
 const conPlan = () => ({ ...datos(), presupuestos: [], planes: [{ id: 'p', t: 'Cena', cat: 'x' }] });
 async function conectado(srv, d = conPlan(), almacen = {}) {
   almacen['nosotros.sesion'] = sesionDe();
-  const a = montar({ datos: d, almacen, globales: { fetch: srv.fetch } });
+  const a = montar({ datos: d, almacen, globales: { fetch: (...x) => srv.fetch(...x) } });
   await esperar();
   return a;
 }
@@ -664,4 +664,31 @@ test('una fila que el servidor rechaza no frena las demás, ni sube sus hijos', 
   await sincronizarYa(a);
   assert.strictEqual(a.estado().presupuestos[0].gastos.length, 1);
   assert.match(a.$('app').innerHTML, /salvo 1/);
+});
+
+test('una fila cambiada en el servidor mientras se subía se rechaza y no se anota en la base', async () => {
+  const srv = servidorFalso(), a = await conectado(srv);
+  const base = () => JSON.parse(a.almacen['nosotros.base']).ids.p, antes = base();
+  const soltar = retener(srv, url => url.includes('on_conflict'));
+  a.ver("S.planes[0].notas = 'mía'; save()");
+  await sincronizarYa(a);
+  srv.filas.set('p', { ...srv.filas.get('p'), version: 7, datos: { ...srv.filas.get('p').datos, notas: 'de la pareja' } });
+  soltar(); await esperar();
+  assert.strictEqual(srv.filas.get('p').datos.notas, 'de la pareja');
+  assert.strictEqual(base(), antes);
+  assert.match(a.$('app').innerHTML, /vuelve a sincronizar/);
+  const p = subidas(srv).at(-1);
+  assert.match(p.url, /select=id/);
+  assert.match(p.cabeceras.Prefer, /return=representation/);
+  await sincronizarYa(a);
+  assert.strictEqual(srv.filas.get('p').version, 8);
+  assert.ok(srv.pedidos.some(x => /elementos\?select=[^&]*version/.test(x.url)));
+});
+
+test('la migración de versión rechaza escrituras viejas sin tocar la versión al insertar', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', '002_version.sql'), 'utf8');
+  assert.match(sql, /add column version bigint not null default 1/);
+  assert.match(sql, /before update on elementos/);
+  assert.match(sql, /new\.version <> old\.version then return null/);
+  assert.doesNotMatch(sql, /before insert/i);
 });
