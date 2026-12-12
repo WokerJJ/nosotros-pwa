@@ -249,19 +249,33 @@ async function subirLote(token, lote, cortada) {
 
 // --- fotos ---
 const SUBIDAS = 'nosotros.fotos'; // ids vigentes cuyo archivo ya está en el depósito de esta pareja
-const subidasDe = pareja => { try { const g = JSON.parse(localStorage.getItem(SUBIDAS)); return new Set(g.pareja === pareja ? g.ids : []); } catch (e) { return new Set(); } };
+const BORRAR = 'nosotros.borrar'; // cola: ids cuyo archivo falta borrar del depósito
+const idsDe = (clave, pareja) => { try { const g = JSON.parse(localStorage.getItem(clave)); return new Set(g.pareja === pareja ? g.ids : []); } catch (e) { return new Set(); } };
+const guardarIds = (clave, pareja, ids) => localStorage.setItem(clave, JSON.stringify({ pareja, ids: [...ids] }));
+function encolarBorrado(pareja, nuevas) {
+  if (nuevas.length) guardarIds(BORRAR, pareja, new Set([...idsDe(BORRAR, pareja), ...nuevas]));
+}
 const deposito = (token, ruta, opciones = {}) => fetch(`${SUPABASE}/storage/v1/object/${ruta}`, { ...opciones, headers: { apikey: CLAVE_PUBLICA, Authorization: `Bearer ${token}`, ...opciones.headers } });
 
-// Sube las fotos que faltan allá, baja las que faltan aquí y borra las que se quitaron aquí.
+// Sube las fotos que faltan allá, baja las que faltan aquí y borra las de la cola.
 // Una foto que falla no frena las demás: se intenta en la próxima sincronización.
 // `muertas`: llegaron borradas; su archivo ya no cuenta como subido, por si la foto revive.
-async function moverFotos(token, pareja, S, muertas, borradas, cortada) {
+async function moverFotos(token, pareja, S, muertas, cortada) {
   const vigentes = S.planes.filter(p => !p.soloAqui).flatMap(p => p.fotos);
-  const subidas = subidasDe(pareja), ruta = id => `fotos/${pareja}/${id}.jpg`;
+  const subidas = idsDe(SUBIDAS, pareja), cola = idsDe(BORRAR, pareja), ruta = id => `fotos/${pareja}/${id}.jpg`;
   let bajadas = 0, pendientes = 0;
-  for (const id of borradas) {
-    try { await deposito(token, ruta(id), { method: 'DELETE' }); } catch (e) { /* queda huérfana, sin fila que la use */ }
-    subidas.delete(id);
+  // Solo sale de la cola lo que ya no está en el depósito (o revivió); lo demás se reintenta.
+  for (const id of cola) {
+    if (cortada()) break;
+    if (!vigentes.includes(id)) {
+      subidas.delete(id);
+      try {
+        const res = await deposito(token, ruta(id), { method: 'DELETE' });
+        // Como el 409 al subir, el "no existe" puede venir dentro de un 400.
+        if (!res.ok && res.status !== 404 && !/not_found|not found/i.test(await res.text())) continue;
+      } catch (e) { continue; }
+    }
+    cola.delete(id);
   }
   muertas.forEach(id => subidas.delete(id));
   for (const id of vigentes) {
@@ -281,7 +295,10 @@ async function moverFotos(token, pareja, S, muertas, borradas, cortada) {
       }
     } catch (e) { pendientes++; }
   }
-  if (!cortada()) localStorage.setItem(SUBIDAS, JSON.stringify({ pareja, ids: vigentes.filter(id => subidas.has(id)) }));
+  if (!cortada()) {
+    guardarIds(SUBIDAS, pareja, vigentes.filter(id => subidas.has(id)));
+    guardarIds(BORRAR, pareja, cola);
+  }
   return { bajadas, pendientes };
 }
 
@@ -323,7 +340,7 @@ async function sincronizar(local, aplicarUnion, confirmarPareja) {
   r.subir.forEach(({ id }) => { if (id in previa) ids[id] = previa[id]; else delete ids[id]; });
   const anotar = () => { localStorage.setItem(BASE, JSON.stringify({ usuario, pareja: mio.pareja_id, ids })); localStorage.setItem(PAREJA, mio.pareja_id); };
   anotar();
-  const rechazadas = new Set(), borradas = [];
+  const rechazadas = new Set();
   let subidas = 0, atrasadas = 0;
   // Primero los contenedores: si el servidor rechaza uno, sus hijos no se suben.
   for (const grupo of [filas.filter(f => !f.padre_id), filas.filter(f => f.padre_id)]) {
@@ -331,17 +348,18 @@ async function sincronizar(local, aplicarUnion, confirmarPareja) {
     for (let i = 0; i < cola.length; i += 500) {
       if (cortada()) return null;
       const lote = cola.slice(i, i + 500), { hechas, malas } = await subirLote(token, lote, cortada);
+      // Antes de anotar la base (y aunque se corte): después nadie sabría que falta borrar el archivo.
+      encolarBorrado(mio.pareja_id, hechas.filter(f => f.tipo === 'foto' && f.borrado).map(f => f.id));
       if (cortada()) return null;
       malas.forEach(f => rechazadas.add(f.id));
       atrasadas += lote.length - hechas.length - malas.length; // no se anotan: se resuelven en la próxima
       hechas.forEach(({ id }) => { if (id in r.base) ids[id] = r.base[id]; else delete ids[id]; });
       subidas += hechas.length;
-      borradas.push(...hechas.filter(f => f.tipo === 'foto' && f.borrado).map(f => f.id));
       anotar();
     }
   }
   const muertas = remotas.filter(f => f.tipo === 'foto' && f.borrado).map(f => f.id);
-  const fotos = await moverFotos(token, mio.pareja_id, r.S, muertas, borradas, cortada);
+  const fotos = await moverFotos(token, mio.pareja_id, r.S, muertas, cortada);
   if (cortada()) return null;
   return { subidas, atrasadas, omitidas: grandes.length + rechazadas.size, fotosBajadas: fotos.bajadas, fotosPendientes: fotos.pendientes };
 }

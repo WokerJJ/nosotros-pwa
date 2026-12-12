@@ -929,3 +929,65 @@ test('quitar la última vez la deja anotada como quitada', () => {
   a.pulsar({ menos: 'h' });
   assert.deepStrictEqual([a.estado().planes[0].veces, a.estado().planes[0].quitadas], [['2030-01-01#aa'], ['2030-02-01#bb']]);
 });
+
+const borrados = srv => srv.pedidos.filter(p => p.method === 'DELETE').length;
+const porBorrar = a => JSON.parse(a.almacen['nosotros.borrar'] || '{"ids":[]}').ids;
+const quitarFoto = a => a.ver('S.planes[0].fotos = []; save()');
+
+test('quitar una foto borra su archivo del depósito', async () => {
+  const srv = servidorFalso(), a = await conFotoSubida(srv);
+  quitarFoto(a);
+  await sincronizarYa(a);
+  assert.ok(!srv.deposito.has(enDeposito('f1')));
+  assert.deepStrictEqual(porBorrar(a), []);
+});
+
+test('si el depósito falla al borrar, se reintenta en la próxima sincronización', async () => {
+  for (const falla of [500, 403, 'sin red']) {
+    const srv = servidorFalso(), a = await conFotoSubida(srv);
+    srv.falla = (url, cuerpo, method) => { if (method !== 'DELETE') return null; if (falla === 'sin red') throw new Error(falla); return falla; };
+    quitarFoto(a);
+    await sincronizarYa(a);
+    assert.deepStrictEqual(porBorrar(a), ['f1'], String(falla));
+    srv.falla = null;
+    await sincronizarYa(a);
+    assert.ok(!srv.deposito.has(enDeposito('f1')), String(falla));
+    assert.deepStrictEqual(porBorrar(a), []);
+    await sincronizarYa(a);
+    assert.strictEqual(borrados(srv), 2, 'ya borrado, no se repite');
+  }
+});
+
+test('si el archivo ya no está en el depósito, sale de la cola', async () => {
+  const comoSupabase = { ok: false, status: 400, text: async () => '{"statusCode":"404","error":"not_found","message":"Object not found"}' };
+  for (const respuesta of [null, comoSupabase]) {
+    const srv = servidorFalso(), a = await conFotoSubida(srv), original = srv.fetch;
+    srv.deposito.clear();
+    if (respuesta) srv.fetch = async (url, o = {}) => o.method === 'DELETE' ? respuesta : original(url, o);
+    quitarFoto(a);
+    await sincronizarYa(a);
+    assert.deepStrictEqual(porBorrar(a), []);
+  }
+});
+
+test('una foto revivida antes del reintento no se borra del depósito', async () => {
+  const srv = servidorFalso(), a = await conFotoSubida(srv);
+  srv.falla = (url, cuerpo, method) => method === 'DELETE' && 500;
+  quitarFoto(a);
+  await sincronizarYa(a);
+  srv.falla = null;
+  srv.filas.set('f1', { ...srv.filas.get('f1'), borrado: false, version: 3 }); // la pareja la restauró
+  await sincronizarYa(a);
+  assert.ok(srv.deposito.has(enDeposito('f1')));
+  assert.deepStrictEqual(porBorrar(a), []);
+});
+
+test('si se corta justo al subir la fila borrada, el archivo queda en la cola', async () => {
+  const srv = servidorFalso(), a = await conFotoSubida(srv);
+  const soltar = retener(srv, (url, o) => url.includes('on_conflict') && o.body.includes('"f1"'));
+  quitarFoto(a);
+  await sincronizarYa(a);
+  a.oyentes.storage({ key: 'nosotros.v1' });
+  soltar(); await esperar();
+  assert.deepStrictEqual(porBorrar(a), ['f1']);
+});
