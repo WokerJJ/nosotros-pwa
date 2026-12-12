@@ -36,6 +36,8 @@ function ponerInicio(S, fecha) {
   else S.fechas.unshift({ id: 'inicio', t: 'Primera salida', fecha });
 }
 
+const conteos = S => `planes ${S.planes.length} · fechas ${S.fechas.length} · notas ${S.notas.length} · presupuestos ${S.presupuestos.length}`;
+
 function resumen(p) {
   const suma = a => a.reduce((s, x) => s + x.valor, 0), total = suma(p.gastos), ahorrado = suma(p.aportes);
   return { total, ahorrado, falta: Math.max(0, total - ahorrado), pct: total ? Math.min(100, Math.floor(ahorrado / total * 100)) : 0 };
@@ -94,4 +96,4 @@ function eventos(S, desde, hasta) {
   return ev.filter(e => e.fecha && e.fecha >= desde && e.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
-if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, fechaValida, FECHA_MIN, FECHA_MAX, normalizar, dinero, pesos, resumen, aportantes, ponerInicio, mesversarioEn, celdas, eventos };
+if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, fechaValida, FECHA_MIN, FECHA_MAX, normalizar, dinero, pesos, resumen, aportantes, ponerInicio, conteos, mesversarioEn, celdas, eventos };

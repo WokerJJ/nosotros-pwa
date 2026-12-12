@@ -70,6 +70,7 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 - **Detalle de presupuesto:** frasco, lista de gastos previstos, lista de aportes (quién y cuánto) y botones "+ Gasto" y "+ Aporte".
 - **Primer uso:** diálogo "¿Quiénes son?" con tu nombre, el de tu pareja y la primera salida (opcional). Se edita en Mi zona con "Nosotros dos". Sin primera salida, el encabezado no muestra contador ni mesversario.
 - **Datos ilegibles:** aviso (`.note`) arriba con "Descargar copia dañada"; el botón sigue disponible en Mi zona.
+- **Importar copia:** la confirmación muestra los conteos actuales y los del archivo; antes de reemplazar se guarda un respaldo, descargable en Mi zona ("Descargar respaldo previo").
 - **Botón +:** 56 px, abajo a la derecha; su acción depende de la pestaña.
 - **Navegación:** 📝 Planes · 📅 Calendario · 🫙 Presupuestos · 🔒 Mi zona. Activa = rosa y 600.
 - **Diálogos:** `<dialog>` nativo; Guardar / Cancelar / Borrar. Un dato no válido deja el diálogo abierto con el motivo en `--del` encima de los botones.

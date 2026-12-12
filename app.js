@@ -18,7 +18,7 @@ function seed() {
     { id: 'inicio', t: 'Primera salida', fecha: '' }
   ], notas: [], presupuestos: [] };
 }
-const ROTO = KEY + '.roto';
+const ROTO = KEY + '.roto', RESPALDO = KEY + '.respaldo';
 let danado = false; // en esta sesión se encontraron datos ilegibles
 const copias = prefijo => Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(k => k.startsWith(prefijo)).sort();
 // Guarda una copia con marca de tiempo, sin pisar ninguna anterior.
@@ -164,7 +164,7 @@ function mover(kind, id) {
 function vZona() {
   return `<div class="note">🔒 Todo esto vive solo en este celular. Marcar una nota como compartida todavía no la envía: se verá en el otro celular cuando haya sincronización. La copia exportada incluye también las privadas.</div>` +
     (S.notas.length ? S.notas.map(n => `<div class="it"><button class="t" data-e="${n.id}"><b>${esc(n.t)}</b><small><span class="vis${n.vis === 'Compartida' ? ' si' : ''}">${n.vis === 'Compartida' ? '💞 Compartida' : '🔒 Privada'}</span> ${esc(n.tag)}${n.txt ? ' · ' + esc(n.txt.slice(0, 80)) : ''}</small></button></div>`).join('') : '<div class="empty">Sin notas. Toca + para agregar.</div>') +
-    `<div class="row"><button class="btn" id="exp">Exportar copia</button><button class="btn" id="imp">Importar copia</button><button class="btn" id="nom">Nosotros dos</button>${!danado && copias(ROTO).length ? botonRoto : ''}</div><input type="file" id="file" accept="application/json" hidden>`;
+    `<div class="row"><button class="btn" id="exp">Exportar copia</button><button class="btn" id="imp">Importar copia</button><button class="btn" id="nom">Nosotros dos</button>${!danado && copias(ROTO).length ? botonRoto : ''}${copias(RESPALDO).length ? '<button class="btn" id="resp">Descargar respaldo previo</button>' : ''}</div><input type="file" id="file" accept="application/json" hidden>`;
 }
 
 // --- acciones ---
@@ -199,6 +199,7 @@ $('app').onclick = e => {
     descargar(JSON.stringify(S), 'nosotros-copia.json');
   }
   else if (t.id === 'roto') descargarUltima(ROTO, 'nosotros-copia-danada.json');
+  else if (t.id === 'resp') descargarUltima(RESPALDO, 'nosotros-copia-respaldo.json');
   else if (t.id === 'imp') $('file').click();
   else if (t.id === 'nom') pedirNombres();
 };
@@ -206,7 +207,10 @@ $('app').onchange = e => {
   if (e.target.id !== 'file' || !e.target.files[0]) return;
   e.target.files[0].text().then(tx => {
     const n = normalizar(JSON.parse(tx));
-    if (confirm('Esto reemplaza los datos de este celular. ¿Continuar?')) { S = n; save(); render(); }
+    if (!confirm(`Esto reemplaza los datos de este celular.\nAhora: ${conteos(S)}\nArchivo: ${conteos(n)}\n¿Continuar?`)) return;
+    try { apartar(RESPALDO, JSON.stringify(S)); localStorage.setItem(KEY, JSON.stringify(n)); }
+    catch (err) { alert('No se pudo guardar (¿sin espacio?). No se cambió nada.'); return; }
+    S = n; abierto = null; render();
   }).catch(() => alert('Archivo no válido'));
 };
 $('fab').onclick = () => tab === 'presu' && S.presupuestos.some(p => p.id === abierto) ? mover('gastos') : edit({ planes: 'planes', fechas: 'fechas', presu: 'presupuestos', zona: 'notas' }[tab], undefined, tab === 'fechas' ? { fecha: sel } : {});

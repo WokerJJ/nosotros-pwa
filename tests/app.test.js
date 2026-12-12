@@ -131,3 +131,24 @@ test('con datos dañados avisa, deja descargar la copia y no pisa las anteriores
   montar({ crudo: '{otro', almacen: a.almacen });
   assert.strictEqual(copias().length, 2);
 });
+
+const importar = async (a, copia) => {
+  a.ir('zona');
+  a.$('app').onchange({ target: { id: 'file', files: [{ text: async () => JSON.stringify(copia) }] } });
+  await new Promise(r => setImmediate(r));
+};
+
+test('importar muestra los conteos, respalda antes y solo cambia si se pudo guardar', async () => {
+  const a = montar({ datos: datos() });
+  const copia = { nombre: 'Otra', planes: [{ id: 'p', t: 'x' }], fechas: [], notas: [] };
+  a.lleno = true;
+  await importar(a, copia);
+  assert.strictEqual(a.estado().nombre, 'Ana');
+  assert.match(a.mensajes[0], /Ahora: planes 0 .*presupuestos 1[\s\S]*Archivo: planes 1 .*presupuestos 0/);
+  assert.match(a.mensajes[1], /No se cambió nada/);
+  a.lleno = false;
+  await importar(a, copia);
+  assert.strictEqual(a.estado().nombre, 'Otra');
+  a.ir('zona'); a.pulsar({}, 'resp');
+  assert.strictEqual(JSON.parse(a.descargas[0]).nombre, 'Ana');
+});
