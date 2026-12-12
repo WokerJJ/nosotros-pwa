@@ -923,3 +923,9 @@ test('volver a activar "¿Se repite?" conserva las veces', () => {
   const p = cambiarRepite(a, SE_REPITE);
   assert.deepStrictEqual([p.veces, p.done, p.hecho], [veces, true, '2030-02-01']);
 });
+
+test('quitar la última vez la deja anotada como quitada', () => {
+  const a = montar({ datos: conRepetible({ veces: ['2030-01-01#aa', '2030-02-01#bb'], done: true, hecho: '2030-02-01' }) });
+  a.pulsar({ menos: 'h' });
+  assert.deepStrictEqual([a.estado().planes[0].veces, a.estado().planes[0].quitadas], [['2030-01-01#aa'], ['2030-02-01#bb']]);
+});

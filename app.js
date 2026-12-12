@@ -230,7 +230,10 @@ $('app').onclick = e => {
   }
   else if (t.closest('[data-menos]')) {
     const p = S.planes.find(x => x.id === t.closest('[data-menos]').dataset.menos);
-    if (confirm('¿Quitar la última vez?')) { ponerVeces(p, p.veces.slice(0, -1)); save(); render(); }
+    if (confirm('¿Quitar la última vez?')) {
+      p.quitadas = [...(p.quitadas || []), ...p.veces.slice(-1)]; // anotada, para que no vuelva al sincronizar
+      ponerVeces(p, p.veces.slice(0, -1)); save(); render();
+    }
   }
   else if (clicRecuerdos(t)) return;
   else if (f) { filtro = f.dataset.f; render(); }

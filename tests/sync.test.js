@@ -209,3 +209,39 @@ test('las fotos viajan como filas, y quitar una la quita en el otro', () => {
   assert.deepStrictEqual(b.sync().sobran, ['f1']);
   assert.deepStrictEqual(b.S.planes[0].fotos, ['f2']);
 });
+
+const DOS_VECES = ['2030-01-01#aa', '2030-01-02#bb'];
+const conVeces = () => ({ planes: [plan('p', 'Helado', { repite: true, veces: [...DOS_VECES], done: true, hecho: '2030-01-02' })] });
+const quitarUltima = p => { p.quitadas = [...(p.quitadas || []), ...p.veces.slice(-1)]; p.veces = p.veces.slice(0, -1); p.hecho = '2030-01-01'; };
+
+test('una vez quitada no vuelve aunque el otro haya editado el plan', () => {
+  for (const quitaPrimero of [true, false]) {
+    for (const apaga of [false, true]) { // el otro solo anota, o además apaga "¿Se repite?"
+      const [a, b] = enPar(conVeces());
+      quitarUltima(a.S.planes[0]);
+      Object.assign(b.S.planes[0], { notas: 'con chispas' }, apaga && { repite: false });
+      if (quitaPrimero) rondas(a, b); else rondas(b, a);
+      for (const c of [a, b]) {
+        assert.deepStrictEqual(c.S.planes[0].veces, ['2030-01-01#aa'], `quitaPrimero=${quitaPrimero} apaga=${apaga}`);
+        assert.deepStrictEqual(c.S.planes[0].quitadas, ['2030-01-02#bb']);
+      }
+    }
+  }
+});
+
+test('normalizar conserva las veces quitadas y descarta las inválidas', () => {
+  const S = normalizar(vacio({ planes: [plan('p', 'X', { repite: true, veces: ['2030-01-01#aa', '2030-02-30#x', 'ayer', 5], quitadas: ['2030-01-02#bb', '<b>', null] })] }));
+  assert.deepStrictEqual([S.planes[0].veces, S.planes[0].quitadas], [['2030-01-01#aa'], ['2030-01-02#bb']]);
+  assert.ok(!('quitadas' in normalizar(vacio({ planes: [plan('p', 'X', { repite: true, veces: [] })] })).planes[0]));
+});
+
+test('restaurar una copia revive las veces que se habían quitado', () => {
+  const [a, b] = enPar(conVeces());
+  quitarUltima(b.S.planes[0]); b.sync();
+  a.base = { p: '!' }; // lo que deja importar
+  a.sync(); b.sync();
+  for (const c of [a, b]) {
+    assert.deepStrictEqual(c.S.planes[0].veces, DOS_VECES);
+    assert.deepStrictEqual(c.S.planes[0].quitadas || [], []);
+  }
+});

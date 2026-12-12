@@ -82,13 +82,19 @@ function conservar(L, base, R) {
   return { volver, revivir };
 }
 
-// Si los dos sumaron veces desde la última vez, se juntan las de ambos.
-const juntarVeces = (mias, suyas) => mias.veces && suyas.veces ? [...new Set([...mias.veces, ...suyas.veces])] : null;
-function sumarVeces(S, l, r) {
-  const veces = juntarVeces(l.datos, r.datos), p = veces && S.planes.find(x => x.id === l.id);
-  if (!p || !l.datos.repite) return l;
-  ponerAlDiaVeces(p, veces);
-  return { ...l, datos: { ...l.datos, veces: p.veces, done: p.done, hecho: p.hecho } };
+// Si los dos cambiaron un plan que se repite, se juntan las veces de ambos, menos las que alguno quitó.
+// Al restaurar una copia, sus veces reviven aunque se hubieran quitado.
+function sumarVeces(S, l, r, restaurada) {
+  const p = l.datos.veces && r.datos.veces && S.planes.find(x => x.id === l.id);
+  if (!p) return l;
+  const juntar = k => [...new Set([...(l.datos[k] || []), ...(r.datos[k] || [])])].sort();
+  const quitadas = juntar('quitadas').filter(v => !(restaurada && l.datos.veces.includes(v)));
+  const datos = { ...l.datos, veces: juntar('veces').filter(v => !quitadas.includes(v)) };
+  // Vacía también se envía: así reemplaza la lista que el otro tenga.
+  if (l.datos.quitadas || r.datos.quitadas) p.quitadas = datos.quitadas = quitadas;
+  if (datos.repite) { ponerAlDiaVeces(p, datos.veces); Object.assign(datos, { done: p.done, hecho: p.hecho }); }
+  else p.veces = datos.veces;
+  return { ...l, datos };
 }
 const ponerAlDiaVeces = typeof ponerVeces === 'function' ? ponerVeces : require('./logica.js').ponerVeces;
 
@@ -151,7 +157,7 @@ function unir(S, base, remotas) {
         if (firma(queda.datos) !== firma(r.datos)) subir.push({ ...queda, borrado: false });
       } else subir.push({ ...l, borrado: false });
     } else if (firma(l.datos) !== b) { // cambió aquí
-      if (vivo && firma(r.datos) !== b) queda = sumarVeces(nuevo, l, r); // y allá también
+      if (vivo && firma(r.datos) !== b) queda = sumarVeces(nuevo, l, r, b === RESTAURAR); // y allá también
       subir.push({ ...queda, borrado: false });
     }
     else if (r && r.borrado) { sobran.push(...quitarRemoto(nuevo, l)); queda = null; }
