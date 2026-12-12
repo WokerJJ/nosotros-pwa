@@ -25,7 +25,7 @@ La app es el cielo nocturno de los dos: fondo **negro** (él), nebulosas **morad
 | Token | Valor | Uso |
 |---|---|---|
 | `--bg` | `#09060e` | Negro del cielo |
-| `--morado` | `#7c3aed` | Rellenos: botones principales, chips activos (con texto `--tx`) |
+| `--morado` | `#7c3aed` | Rellenos: botones principales (con texto `--tx`) |
 | `--lila` | `#c4a7ff` | Morado para **texto** sobre oscuro: títulos, enlaces |
 | `--rosa` | `#ff8fc7` | Acento: plan hecho, mesversario, foco, pestaña activa |
 | `--noche` | `#2a0a1c` | Texto sobre rosa |
@@ -44,12 +44,12 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 
 ## 4. Tipografía
 - `system-ui, sans-serif`. Sin fuentes web.
-- Cuerpo 16/1.4 · título app 20 (700) · contador de días 34 (800, degradado lila→rosa) · título de sección 15 (600, `--lila`) · subtexto 13 · botones 15 · chips 14.
+- Cuerpo 16/1.4 · título app 20 (700) · contador de días 34 (800, degradado lila→rosa) · título de sección 15 (600, `--lila`) · subtexto 13 · botones 15.
 - Ítems 500, resto 400. Texto del usuario: `overflow-wrap:anywhere`.
 
 ## 5. Espaciado y forma
 - Escala: 2, 4, 6, 8, 10, 12, 14, 16, 18.
-- Radios: tarjetas 16 · botones y campos 12 · chips pastilla · diálogos 20 · botón + círculo.
+- Radios: tarjetas 16 · botones y campos 12 · diálogos 20 · botón + círculo.
 - Ancho máx. 640 px, padding lateral 14 px.
 - Objetivo táctil mínimo: token `--toque: 44px`.
 - Sombra solo en el botón +; el resto se separa con borde.
@@ -65,7 +65,7 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 - **Categorías:** ver §10a (reemplazan a los chips).
 - **Tarjeta (`.it`):** `--sf`, borde `--bd`; el texto es un `<button>` que abre la edición.
 - **Corazón-casilla:** checkbox de 44×44 que muestra ♡ lila; marcado, ♥ rosa. Hecho = tachado + ♥ (no depende solo del color).
-- **Calendario:** cabecera `‹ mes año ›`; semana desde lunes; celdas de 44 px de alto como mínimo. Hoy = borde rosa; seleccionado = relleno morado. Marcas bajo el número: ♥ mesversario (rosa), ● fecha (lila), ◆ plan (texto). La forma distingue el tipo y hay leyenda. Debajo: lista del día y "Lo que viene" (60 días).
+- **Calendario:** cabecera `‹ mes año ›`; semana desde lunes; celdas de 44 px de alto como mínimo. Hoy = borde rosa; seleccionado = relleno morado. Marcas bajo el número: ♥ mesversario (rosa), ● fecha (lila), ◆ plan (texto). La forma distingue el tipo y hay leyenda. Debajo: lista del día y, en el mes actual, "Desde hoy"; en otro mes, lo de ese mes.
 - **Frasco (presupuesto):** frasco de 56×72 con tapa, se llena de abajo arriba (degradado rosa→morado) según ahorrado/total, con el porcentaje. Tarjeta: nombre, tipo, "ahorrado de total" y cuánto falta. Con aportes y sin gastos muestra lo ahorrado.
 - **Detalle de presupuesto:** frasco, lista de gastos previstos, lista de aportes (quién y cuánto) y botón "+ Gasto"; los aportes se agregan con el botón +.
 - **Primer uso:** diálogo "¿Quiénes son?" con tu nombre, el de tu pareja y la primera salida (opcional). Se edita en Mi zona con "Nosotros dos". Sin primera salida, el encabezado no muestra contador ni mesversario.
@@ -104,7 +104,7 @@ Objetivos ≥ 44 px, `lang="es"`, etiquetas en los inputs, foco visible (contorn
 | D1 | ~~PWA de un solo archivo~~ (ver D8) | — |
 | D2 | Datos en `localStorage` (`nosotros.v1`) con exportar/importar JSON | Simple; el respaldo cubre la pérdida |
 | D3 | ~~Violeta único como acento~~ (ver D9) | — |
-| D4 | Emojis en vez de iconos SVG | Cero assets |
+| D4 | ~~Emojis en vez de iconos SVG~~ (ver D13) | — |
 | D5 | "Mi zona" por dispositivo | Espacio propio; lo compartido llega con sincronización |
 | D6 | Sin rastreo de ubicación ni datos de salud | La app es para planear, no para controlar |
 | D7 | Android primero, solo la pareja | Se generaliza solo si funciona |
