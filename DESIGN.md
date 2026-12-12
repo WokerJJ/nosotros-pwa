@@ -1,82 +1,104 @@
 # DESIGN.md — Nosotros
 
-Fuente de verdad del diseño. **Regla:** todo cambio visual se decide aquí primero y luego se refleja en el código. Si el código y este documento difieren, se corrige uno de los dos en el mismo commit.
+Fuente de verdad del diseño. **Regla:** todo cambio visual se decide aquí primero y luego se refleja en el código. Si el código y este documento difieren, se corrige uno de los dos en la misma rama.
 
-## 1. Principios
-1. **Íntima, no corporativa.** Es de dos personas; el tono es cálido y cercano, en español colombiano informal (tuteo, sin jerga técnica).
-2. **Una mano, un pulgar.** Android, uso móvil: acciones principales abajo (nav + botón +), objetivos táctiles ≥ 44 px.
-3. **Cero fricción.** Agregar un plan o nota en máximo 2 toques y 1 campo obligatorio.
-4. **Offline primero.** Todo funciona sin internet; nada se pierde (copia exportable).
-5. **Privacidad visible.** Lo privado (Mi zona) se ve distinto de lo compartido (candado 🔒 y nota explicativa).
-6. **Mínimo viable.** Sin librerías ni assets externos salvo que aporten valor claro (ver sección 9).
+## 1. Concepto: "Nuestro cielo"
+La app es el cielo nocturno de los dos: fondo **negro** (él), nebulosas **moradas** (de ambos) y **rosas** (ella). Cada componente sale de esa idea; nada debe parecer una plantilla genérica.
 
-## 2. Color (tokens CSS en `:root`)
+| Elemento propio | Dónde | Significado |
+|---|---|---|
+| Nebulosa y estrellas | Fondo de toda la app | El cielo compartido |
+| Dos órbitas | Encabezado | Dos personas que se cruzan |
+| Corazón-casilla | Planes | Cada plan hecho se "enciende" |
+| ♥ ● ◆ | Calendario | Mesversario, fecha y plan |
+| Frasco que se llena | Presupuestos | Ahorrar juntos para algo |
+
+## 2. Principios
+1. **Íntima, no corporativa.** Español colombiano informal (tuteo, sin jerga).
+2. **Una mano, un pulgar.** Acciones abajo (nav + botón +), objetivos táctiles ≥ 44 px.
+3. **Cero fricción.** Agregar algo en máximo 2 toques y 1 o 2 campos obligatorios.
+4. **Offline primero.** Todo funciona sin internet.
+5. **Privacidad honesta.** Lo privado se ve distinto de lo compartido, y la app nunca promete compartir algo que todavía no comparte.
+6. **Mínimo viable.** Sin librerías ni assets externos.
+
+## 3. Color (tokens en `:root`, tema único oscuro)
 | Token | Valor | Uso |
 |---|---|---|
-| `--p` | `#6d28d9` | Primario: encabezado, botón +, chips activos, checks, títulos de categoría |
-| `--p2` | `#ede9fe` | Primario suave: fondo de barra de progreso, notas informativas |
-| `--bg` | `#faf8ff` | Fondo de la app |
-| `--tx` | `#1f1535` | Texto principal |
-| `--mu` | `#6b6485` | Texto secundario, plan hecho (tachado), etiquetas |
-| `--bd` | `#e7e2f5` | Bordes de tarjetas, chips, inputs |
-| `--ok` | `#16a34a` | Éxito / confirmaciones (reservado) |
-| (peligro) | `#dc2626` | Solo botón eliminar |
-| Superficie | `#fff` | Tarjetas, nav, diálogos |
+| `--bg` | `#09060e` | Negro del cielo |
+| `--morado` | `#7c3aed` | Rellenos: botones principales, chips activos (con texto `--tx`) |
+| `--lila` | `#c4a7ff` | Morado para **texto** sobre oscuro: títulos, enlaces |
+| `--rosa` | `#ff8fc7` | Acento: plan hecho, mesversario, foco, pestaña activa |
+| `--noche` | `#2a0a1c` | Texto sobre rosa |
+| `--sf` | `#17101f` | Tarjetas, nav, diálogos, campos |
+| `--bd` | `#3a2950` | Bordes |
+| `--tx` | `#f8f0fb` | Texto principal |
+| `--mu` | `#bcaccd` | Texto secundario |
+| `--del` | `#ff7a8a` | Solo eliminar |
+| `--neb1`, `--neb2` | morado y rosa translúcidos | Nebulosas del fondo |
+| `--sombra` | `0 6px 18px #000a` | Botón flotante |
 
-Reglas: máximo 1 color de acento (violeta). Contraste texto/fondo ≥ 4.5:1 (`--tx` sobre `--bg` ≈ 15:1; blanco sobre `--p` ≈ 7:1). El rojo nunca se usa decorativamente. Modo oscuro: pendiente (decisión en sección 10).
+Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 
-## 3. Tipografía
-- Familia: `system-ui, sans-serif` (Roboto en Android). Sin fuentes web: cero peso y funciona offline.
-- Escala: cuerpo 16/1.4 · título app 20 (700) · título de categoría 15 (600, color `--p`) · subtexto/etiquetas 13 · botones 15 · chips 14.
-- Peso: ítems 500, resto 400; solo se usa negrita para jerarquía, no para énfasis decorativo.
-- Texto largo del usuario: `overflow-wrap:anywhere`.
+**Fondo:** negro con nebulosa morada arriba a la izquierda, nebulosa rosa abajo a la derecha y estrellas de 1 px, todo en gradientes CSS (sin imágenes), fijo al hacer scroll.
 
-## 4. Espaciado y forma
-- Base de 4 px; usados: 6, 8, 10, 12, 14, 16, 18.
-- Radios: tarjetas 12 · botones/inputs 10 · chips 16 (pastilla) · diálogos 16 · botón + círculo.
-- Contenido centrado, ancho máx. 640 px, padding lateral 14 px.
-- Sombra solo en el botón flotante (`0 4px 12px #0003`); el resto se separa con borde, no con sombra.
+## 4. Tipografía
+- `system-ui, sans-serif`. Sin fuentes web.
+- Cuerpo 16/1.4 · título app 20 (700) · contador de días 34 (800, degradado lila→rosa) · título de sección 15 (600, `--lila`) · subtexto 13 · botones 15 · chips 14.
+- Ítems 500, resto 400. Texto del usuario: `overflow-wrap:anywhere`.
 
-## 5. Componentes
-- **Encabezado fijo (sticky)** violeta: saludo ("Hola, {nombre} 💜") + línea de días desde la primera salida y próximo mesversario.
-- **Barra de progreso** 8 px, bordes redondeados, texto "N de M planes hechos".
-- **Chips de categoría**: scroll horizontal, activo = violeta sólido.
-- **Tarjeta de ítem** (`.it`): casilla 22 px + título + subtexto (fecha/notas). Hecho = tachado y `--mu`.
-- **Botón flotante +**: 54 px, abajo a la derecha, sobre la nav; su acción depende de la pestaña activa.
-- **Navegación inferior** 3 pestañas: 📝 Planes · 📅 Fechas · 🔒 Mi zona. Activa = violeta y 600.
-- **Diálogos** `<dialog>` nativo para crear/editar; botones Guardar (principal) / Cancelar / Eliminar (rojo, solo si aplica).
-- **Notas informativas** (`.note`): fondo `--p2`, 13 px, para explicar privacidad o límites.
-- **Estado vacío**: texto centrado en `--mu` con una frase amable, nunca una pantalla en blanco.
+## 5. Espaciado y forma
+- Escala: 2, 4, 6, 8, 10, 12, 14, 16, 18.
+- Radios: tarjetas 16 · botones y campos 12 · chips pastilla · diálogos 20 · botón + círculo.
+- Ancho máx. 640 px, padding lateral 14 px.
+- Objetivo táctil mínimo: token `--toque: 44px`.
+- Sombra solo en el botón +; el resto se separa con borde.
 
-## 6. Iconografía e ilustración
-Emojis nativos como iconos (uno por categoría, uno por pestaña). Sin librería de iconos. Icono de la app: corazón blanco sobre violeta `#6d28d9`, versión maskable.
+## 6. Componentes
+- **Encabezado:** transparente sobre el cielo, fijo, con dos órbitas (círculos de borde lila y rosa que se cruzan), saludo, contador grande de días desde la primera salida y próximo mesversario.
+- **Barra de progreso:** 8 px, relleno degradado morado→rosa, "N de M planes hechos".
+- **Chips:** scroll horizontal, alto 44; activo = morado sólido y `aria-pressed`.
+- **Tarjeta (`.it`):** `--sf`, borde `--bd`; el texto es un `<button>` que abre la edición.
+- **Corazón-casilla:** checkbox de 44×44 que muestra ♡ lila; marcado, ♥ rosa. Hecho = tachado + ♥ (no depende solo del color).
+- **Calendario:** cabecera `‹ mes año ›`; semana desde lunes; celdas de 44 px de alto como mínimo. Hoy = borde rosa; seleccionado = relleno morado. Marcas bajo el número: ♥ mesversario (rosa), ● fecha (lila), ◆ plan (texto). La forma distingue el tipo y hay leyenda. Debajo: lista del día y "Lo que viene" (60 días).
+- **Frasco (presupuesto):** frasco de 56×72 con tapa, se llena de abajo arriba (degradado rosa→morado) según ahorrado/total, con el porcentaje. Tarjeta: nombre, tipo, "ahorrado de total" y cuánto falta.
+- **Detalle de presupuesto:** frasco, lista de gastos previstos, lista de aportes (quién y cuánto) y botones "+ Gasto" y "+ Aporte".
+- **Botón +:** 56 px, abajo a la derecha; su acción depende de la pestaña.
+- **Navegación:** 📝 Planes · 📅 Calendario · 🫙 Presupuestos · 🔒 Mi zona. Activa = rosa y 600.
+- **Diálogos:** `<dialog>` nativo; Guardar / Cancelar / Borrar.
+- **Etiqueta de visibilidad:** "🔒 Privada" (borde `--bd`) o "💞 Compartida" (borde rosa).
+- **Nota informativa (`.note`)** y **estado vacío** amable, nunca pantalla en blanco.
 
-## 7. Voz y textos
-Cercana, breve, sin culpa: "Aún no hay notas", no "Error: lista vacía". Confirmaciones solo para acciones destructivas (importar copia, eliminar). Fechas en formato relativo ("en 3 días", "hace 2 días").
+## 7. Iconografía
+Emojis nativos. Icono de la app: corazón blanco sobre morado, maskable.
 
-## 8. Accesibilidad
-Objetivos táctiles ≥ 44 px (revisar casillas), `lang="es"`, etiquetas en todos los inputs, foco visible, no depender solo del color (hecho = tachado + check), respetar `prefers-reduced-motion` si se agregan animaciones.
+## 8. Voz y textos
+Cercana, breve, sin culpa. Confirmar solo acciones destructivas. Fechas legibles: "16 dic · en 4 días". Dinero en pesos colombianos sin decimales ("$ 1.500.000").
 
-## 9. Decisiones de diseño registradas
+## 9. Accesibilidad
+Objetivos ≥ 44 px, `lang="es"`, etiquetas en los inputs, foco visible (contorno rosa), no depender solo del color, `prefers-reduced-motion` desactiva transiciones.
+
+## 10. Decisiones registradas
 | # | Decisión | Motivo |
 |---|---|---|
-| D1 | PWA de un solo archivo HTML, sin dependencias | Instalable en Android, offline, fácil de publicar en GitHub Pages |
-| D2 | Datos en `localStorage` (`nosotros.v1`) con exportar/importar JSON | Simple; el respaldo cubre la pérdida de datos hasta tener sincronización |
-| D3 | Violeta único como acento | Identidad propia, romántica sin ser rosa genérico |
-| D4 | Emojis en vez de iconos SVG | Cero assets, consistentes en Android |
-| D5 | "Mi zona" privada por dispositivo | Cada quien tiene espacio propio; lo compartido llega con sincronización (etapa 3) |
-| D6 | Sin rastreo de ubicación ni datos de salud | Evita vigilancia; la app es para planear, no para controlar |
-| D7 | Android primero, solo la pareja | Evita limitaciones de iOS; se generaliza a más parejas solo si funciona |
+| D1 | ~~PWA de un solo archivo~~ (ver D8) | — |
+| D2 | Datos en `localStorage` (`nosotros.v1`) con exportar/importar JSON | Simple; el respaldo cubre la pérdida |
+| D3 | ~~Violeta único como acento~~ (ver D9) | — |
+| D4 | Emojis en vez de iconos SVG | Cero assets |
+| D5 | "Mi zona" por dispositivo | Espacio propio; lo compartido llega con sincronización |
+| D6 | Sin rastreo de ubicación ni datos de salud | La app es para planear, no para controlar |
+| D7 | Android primero, solo la pareja | Se generaliza solo si funciona |
+| D8 | `index.html` + `estilos.css` + `logica.js` + `app.js`, sin build ni dependencias | Sigue siendo estática y offline; la lógica pura se prueba con `node --test` |
+| D9 | Tema único oscuro negro + morado + rosa | Los colores de los dos; resuelve el pendiente de modo oscuro |
+| D10 | Mesversarios calculados, no guardados | No se desactualizan ni se duplican |
+| D11 | Presupuesto = gastos previstos + aportes; en este celular | Deja ver total, ahorrado y faltante; es un registro, no mueve dinero |
+| D12 | Cada nota es privada (por defecto) o compartida | Transparencia; "compartida" solo la marca hasta que haya sincronización |
 
-## 10. Pendientes de diseño
-- Modo oscuro (tokens alternos con `prefers-color-scheme`).
-- Vista de calendario mensual (celdas con punto de color por tipo de evento).
-- Recuerdos: rejilla de fotos 3 columnas, esquinas 12 px.
-- Mapa (Leaflet + OpenStreetMap): pines en `--p`.
-- Pantalla "Lo que sé de ti": marcar cada nota como privada o compartida.
+## 11. Pendientes
+- Sincronización entre los dos (etapa 3).
+- Recuerdos: rejilla de fotos de 3 columnas.
+- Mapa (Leaflet + OpenStreetMap) con pines morados.
 
-## 11. Cómo cambiar el diseño (método)
-1. Propón el cambio en la sección que corresponda (token, componente o decisión nueva D#).
-2. Actualiza los tokens/estilos en el código para que coincidan.
-3. Prueba en móvil (390×800) y revisa captura de pantalla.
-4. Si se archivó o cambió una decisión, anótalo en la sección 9.
+## 12. Cómo cambiar el diseño
+1. Proponer el cambio aquí (token, componente o decisión D#).
+2. Ajustar el código.
+3. Probar en móvil (390×800) y revisar capturas.
