@@ -24,6 +24,7 @@ function load() {
   return seed();
 }
 let S = load(), tab = 'planes', filtro = 'Todas';
+let sel = iso(new Date()), mes = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32,12 +33,11 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const today = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
 const diff = s => Math.round((parse(s) - today()) / 864e5);
 const cuando = n => n === 0 ? 'hoy' : n > 0 ? `en ${n} día${n === 1 ? '' : 's'}` : `hace ${-n} día${n === -1 ? '' : 's'}`;
-function nextMonthly(s) { // próximo "mesversario": mismo día del mes, desde hoy
-  const d0 = parse(s), t = today();
+function nextMonthly(s) { // días hasta el próximo mesversario
+  const t = today();
   for (let i = 0; i < 14; i++) {
-    const m = t.getMonth() + i, last = new Date(t.getFullYear(), m + 1, 0).getDate();
-    const c = new Date(t.getFullYear(), m, Math.min(d0.getDate(), last));
-    if (c >= t && c > d0) return Math.round((c - t) / 864e5);
+    const c = new Date(t.getFullYear(), t.getMonth() + i, 1), x = mesversarioEn(s, c.getFullYear(), c.getMonth());
+    if (x && x.fecha >= iso(t)) return diff(x.fecha);
   }
   return null;
 }
@@ -89,9 +89,32 @@ function vPlanes() {
   }
   return h + (any ? '' : '<div class="empty">Sin planes aquí. Toca + para agregar.</div>');
 }
+const MARCAS = { mes: ['♥', 'Mesversario'], fecha: ['●', 'Fecha'], plan: ['◆', 'Plan'] };
+const legible = (f, o = { day: 'numeric', month: 'short' }) => parse(f).toLocaleDateString('es-CO', o);
+function evento(e) {
+  const marca = `<span class="m ${e.tipo}" aria-label="${MARCAS[e.tipo][1]}">${MARCAS[e.tipo][0]}</span>`;
+  const txt = `<b>${esc(e.t)}</b><small>${e.fecha ? `${legible(e.fecha)} · ${cuando(diff(e.fecha))}` : 'sin fecha'}</small>`;
+  return `<div class="it">${marca}${e.tipo === 'mes' ? `<div class="t">${txt}</div>` : `<button class="t" data-e="${e.id}" data-k="${e.tipo === 'plan' ? 'planes' : 'fechas'}">${txt}</button>`}</div>`;
+}
 function vFechas() {
-  const fs = [...S.fechas].sort((a, b) => { if (!a.fecha || !b.fecha) return !a.fecha - !b.fecha; const x = diff(a.fecha), y = diff(b.fecha); return (x >= 0) === (y >= 0) ? (x >= 0 ? x - y : y - x) : (x >= 0 ? -1 : 1); });
-  return fs.length ? fs.map(f => `<div class="it"><button class="t" data-e="${f.id}"><b>${esc(f.t)}</b><small>${f.fecha ? esc(f.fecha) + ' · ' + cuando(diff(f.fecha)) : 'sin fecha'}</small></button></div>`).join('') : '<div class="empty">Sin fechas. Toca + para agregar.</div>';
+  const y = mes.getFullYear(), m = mes.getMonth(), cs = celdas(y, m), dias = cs.filter(Boolean), hoy = iso(today());
+  const delMes = eventos(S, dias[0], dias[dias.length - 1]);
+  const titulo = mes.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
+  let h = `<div class="cal-top"><button class="btn" data-m="-1" aria-label="Mes anterior">‹</button><h2>${titulo}</h2><button class="btn" data-m="1" aria-label="Mes siguiente">›</button></div>`;
+  h += `<div class="cal">` + ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(d => `<span class="sem" aria-hidden="true">${d}</span>`).join('');
+  h += cs.map(f => {
+    if (!f) return '<span></span>';
+    const ev = delMes.filter(e => e.fecha === f), tipos = [...new Set(ev.map(e => e.tipo))];
+    return `<button class="dia${f === hoy ? ' hoy' : ''}${f === sel ? ' sel' : ''}" data-d="${f}" aria-pressed="${f === sel}" aria-label="${esc([legible(f, { day: 'numeric', month: 'long' }), ...ev.map(e => e.t)].join(', '))}">${+f.slice(8)}<i>${tipos.map(t => `<span class="m ${t}">${MARCAS[t][0]}</span>`).join('')}</i></button>`;
+  }).join('') + `</div>`;
+  h += `<p class="leyenda">` + Object.entries(MARCAS).map(([k, [c, n]]) => `<span><span class="m ${k}">${c}</span> ${n}</span>`).join('') + `</p>`;
+  const delDia = delMes.filter(e => e.fecha === sel);
+  if (sel) h += `<h2>${legible(sel, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>` + (delDia.length ? delDia.map(evento).join('') : '<div class="empty">Día libre. Toca + para planear algo.</div>');
+  const lim = today(); lim.setDate(lim.getDate() + 60);
+  const prox = eventos(S, hoy, iso(lim));
+  h += `<h2>Lo que viene</h2>` + (prox.length ? prox.map(evento).join('') : '<div class="empty">Nada en los próximos 60 días.</div>');
+  const sin = S.fechas.filter(f => !f.fecha);
+  return h + (sin.length ? '<h2>Sin fecha</h2>' + sin.map(f => evento({ ...f, tipo: 'fecha' })).join('') : '');
 }
 function vZona() {
   return `<div class="note">🔒 Esta zona vive solo en este celular. Ideas, cosas que quieres recordar de la otra persona, sorpresas.</div>` +
@@ -103,10 +126,10 @@ function vZona() {
 const planF = () => [{ k: 't', label: 'Plan', req: 1 }, { k: 'cat', label: 'Categoría', type: 'select', opts: [...new Set([...Object.keys(CATS), ...S.planes.map(p => p.cat)])] }, { k: 'fecha', label: 'Fecha (opcional)', type: 'date' }, { k: 'notas', label: 'Notas', type: 'textarea' }];
 const fechaF = [{ k: 't', label: 'Qué', req: 1 }, { k: 'fecha', label: 'Fecha', type: 'date', req: 1 }];
 const notaF = [{ k: 't', label: 'Título', req: 1 }, { k: 'tag', label: 'Etiqueta', type: 'select', opts: TAGS }, { k: 'txt', label: 'Nota', type: 'textarea' }];
-function edit(kind, id) {
+function edit(kind, id, base = {}) {
   const arr = S[kind], it = arr.find(x => x.id === id);
   const cfg = { planes: ['Plan', planF()], fechas: ['Fecha', fechaF], notas: ['Nota', notaF] }[kind];
-  form(cfg[0], cfg[1], it || (kind === 'notas' ? { tag: TAGS[0] } : kind === 'planes' ? { cat: filtro === 'Todas' ? 'Citas románticas' : filtro } : {}), o => {
+  form(cfg[0], cfg[1], it || (kind === 'notas' ? { tag: TAGS[0] } : kind === 'planes' ? { cat: filtro === 'Todas' ? 'Citas románticas' : filtro } : base), o => {
     if (it) Object.assign(it, o); else arr.push({ id: uid(), done: false, ...o });
   }, it && it.id !== 'inicio' ? () => arr.splice(arr.indexOf(it), 1) : null);
 }
@@ -114,7 +137,9 @@ $('app').onclick = e => {
   const t = e.target, c = t.closest('[data-e]'), f = t.closest('[data-f]');
   if (t.dataset.c) { const p = S.planes.find(x => x.id === t.dataset.c); p.done = t.checked; save(); render(); }
   else if (f) { filtro = f.dataset.f; render(); }
-  else if (c) edit({ planes: 'planes', fechas: 'fechas', zona: 'notas' }[tab], c.dataset.e);
+  else if (c) edit(c.dataset.k || { planes: 'planes', zona: 'notas' }[tab], c.dataset.e);
+  else if (t.closest('[data-d]')) { sel = t.closest('[data-d]').dataset.d; render(); }
+  else if (t.closest('[data-m]')) { mes = new Date(mes.getFullYear(), mes.getMonth() + +t.closest('[data-m]').dataset.m, 1); sel = ''; render(); }
   else if (t.id === 'exp') {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' }));
     a.download = 'nosotros-copia.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -129,7 +154,7 @@ $('app').onchange = e => {
     if (confirm('Esto reemplaza los datos de este celular. ¿Continuar?')) { S = n; save(); render(); }
   }).catch(() => alert('Archivo no válido'));
 };
-$('fab').onclick = () => edit({ planes: 'planes', fechas: 'fechas', zona: 'notas' }[tab]);
+$('fab').onclick = () => edit({ planes: 'planes', fechas: 'fechas', zona: 'notas' }[tab], undefined, tab === 'fechas' ? { fecha: sel } : {});
 $('nav').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; render(); scrollTo(0, 0); } };
 function pedirNombre() { form('¿Cómo te llamas?', [{ k: 'nombre', label: 'Nombre' }], { nombre: S.nombre }, o => { S.nombre = o.nombre; }); }
 

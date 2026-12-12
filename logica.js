@@ -26,4 +26,35 @@ function normalizar(d) {
   };
 }
 
-if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, normalizar };
+// Mesversario que cae en el mes (y, m) con m de 0 a 11, o null. Se calcula, no se guarda (D10).
+function mesversarioEn(inicio, y, m) {
+  const d0 = parse(inicio), n = (y - d0.getFullYear()) * 12 + m - d0.getMonth();
+  if (n < 1) return null;
+  const dia = Math.min(d0.getDate(), new Date(y, m + 1, 0).getDate());
+  return { fecha: iso(new Date(y, m, dia)), t: n % 12 ? `Mesversario ${n}` : `Aniversario ${n / 12}`, tipo: 'mes' };
+}
+
+// Celdas del mes: null para los huecos antes del día 1 (semana desde lunes).
+function celdas(y, m) {
+  const huecos = (new Date(y, m, 1).getDay() + 6) % 7, dias = new Date(y, m + 1, 0).getDate();
+  return [...Array(huecos).fill(null), ...Array.from({ length: dias }, (_, i) => iso(new Date(y, m, i + 1)))];
+}
+
+// Todo lo que pasa entre dos fechas ISO (incluidas): fechas, planes con día y mesversarios.
+function eventos(S, desde, hasta) {
+  const ev = [
+    ...S.fechas.map(f => ({ id: f.id, t: f.t, fecha: f.fecha, tipo: 'fecha' })),
+    ...S.planes.map(p => ({ id: p.id, t: p.t, fecha: p.fecha, tipo: 'plan' }))
+  ];
+  const ini = S.fechas.find(f => f.id === 'inicio');
+  if (ini && ini.fecha) {
+    const fin = parse(hasta);
+    for (let c = parse(desde.slice(0, 8) + '01'); c <= fin; c.setMonth(c.getMonth() + 1)) {
+      const x = mesversarioEn(ini.fecha, c.getFullYear(), c.getMonth());
+      if (x) ev.push(x);
+    }
+  }
+  return ev.filter(e => e.fecha && e.fecha >= desde && e.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
+if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, normalizar, mesversarioEn, celdas, eventos };
