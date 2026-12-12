@@ -14,7 +14,7 @@ const TAGS = ['De ti', 'Ideas de detalles', 'Personal'];
 function seed() {
   const planes = [];
   for (const [cat, [, items]] of Object.entries(CATS)) for (const t of items) planes.push({ id: uid(), cat, t, done: false, fecha: '', notas: '' });
-  return { nombre: '', planes, fechas: [
+  return { nombre: '', pareja: '', planes, fechas: [
     { id: 'inicio', t: 'Primera salida', fecha: '2030-01-01' },
   ], notas: [], presupuestos: [] };
 }
@@ -134,8 +134,9 @@ function vPresu() {
 // Diálogo para un gasto o un aporte dentro del presupuesto abierto.
 function mover(kind, id) {
   const p = S.presupuestos.find(x => x.id === abierto), arr = p[kind], it = arr.find(x => x.id === id), gasto = kind === 'gastos';
-  const primero = gasto ? { k: 't', label: 'En qué', req: 1 } : { k: 'quien', label: 'Quién aporta', type: 'select', opts: [...new Set([S.nombre || 'Yo', 'Pareja', ...(it ? [it.quien] : [])])] };
-  form(gasto ? 'Gasto previsto' : 'Aporte', [primero, { k: 'valor', label: 'Valor en pesos', mode: 'numeric', req: 1, check: v => dinero(v) ? '' : 'Escribe pesos sin decimales, por ejemplo 50.000' }], it || {}, o => {
+  const dos = aportantes(S), quien = it && (dos.find(n => n.toLowerCase() === it.quien.toLowerCase()) || it.quien);
+  const primero = gasto ? { k: 't', label: 'En qué', req: 1 } : { k: 'quien', label: 'Quién aporta', type: 'select', opts: [...new Set([...dos, ...(quien ? [quien] : [])])] };
+  form(gasto ? 'Gasto previsto' : 'Aporte', [primero, { k: 'valor', label: 'Valor en pesos', mode: 'numeric', req: 1, check: v => dinero(v) ? '' : 'Escribe pesos sin decimales, por ejemplo 50.000' }], it && !gasto ? { ...it, quien } : it || {}, o => {
     o.valor = dinero(o.valor);
     if (it) Object.assign(it, o); else arr.push({ id: uid(), ...o });
   }, it ? () => arr.splice(arr.indexOf(it), 1) : null);

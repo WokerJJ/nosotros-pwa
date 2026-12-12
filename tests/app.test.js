@@ -85,3 +85,15 @@ test('una fecha imposible o fuera de rango no se guarda', () => {
   assert.deepStrictEqual(a.estado().fechas, []);
   assert.strictEqual(a.enviar({ t: 'Cena', fecha: '2030-03-20' }), false);
 });
+
+test('el aporte ofrece a las dos personas y conserva un nombre anterior al editar', () => {
+  const d = { ...datos(), pareja: 'Caro' };
+  d.presupuestos[0].aportes = [{ id: 'a1', quien: 'ana', valor: 5 }, { id: 'a2', quien: 'Antes', valor: 5 }];
+  const a = enDetalle(d);
+  const opciones = () => [...a.$('dlg').innerHTML.matchAll(/<option[^>]*>([^<]*)</g)].map(m => m[1]);
+  a.pulsar({ x: 'a1', k: 'aportes' });
+  assert.deepStrictEqual(opciones(), ['Ana', 'Caro']);
+  assert.match(a.$('dlg').innerHTML, /<option selected>Ana</);
+  a.pulsar({ x: 'a2', k: 'aportes' });
+  assert.deepStrictEqual(opciones(), ['Ana', 'Caro', 'Antes']);
+});

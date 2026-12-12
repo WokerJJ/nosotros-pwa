@@ -22,6 +22,13 @@ const dinero = s => {
 };
 const pesos = n => '$ ' + n.toLocaleString('es-CO');
 
+// Las dos personas que pueden aportar: siempre dos nombres distintos, sin importar mayúsculas.
+function aportantes({ nombre, pareja }) {
+  const igual = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const yo = (nombre || '').trim() || 'Yo', otro = (pareja || '').trim() || 'Mi pareja';
+  return [yo, igual(yo, otro) ? ['Mi pareja', 'Yo'].find(x => !igual(x, yo)) : otro];
+}
+
 function resumen(p) {
   const suma = a => a.reduce((s, x) => s + x.valor, 0), total = suma(p.gastos), ahorrado = suma(p.aportes);
   return { total, ahorrado, falta: Math.max(0, total - ahorrado), pct: total ? Math.min(100, Math.floor(ahorrado / total * 100)) : 0 };
@@ -37,6 +44,7 @@ function normalizar(d) {
   if (!d || typeof d !== 'object') throw new Error('Copia inválida');
   return {
     nombre: texto(d.nombre),
+    pareja: texto(d.pareja),
     planes: lista(d, 'planes', p => ({ id: idSeguro(p.id), cat: texto(p.cat), t: texto(p.t), done: p.done === true, fecha: fecha(p.fecha), notas: texto(p.notas) })),
     fechas: lista(d, 'fechas', f => ({ id: idSeguro(f.id), t: texto(f.t), fecha: fecha(f.fecha) })),
     notas: lista(d, 'notas', n => ({ id: idSeguro(n.id), t: texto(n.t), tag: texto(n.tag), txt: texto(n.txt), vis: n.vis === 'Compartida' ? 'Compartida' : 'Privada' })),
@@ -79,4 +87,4 @@ function eventos(S, desde, hasta) {
   return ev.filter(e => e.fecha && e.fecha >= desde && e.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
-if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, fechaValida, FECHA_MIN, FECHA_MAX, normalizar, dinero, pesos, resumen, mesversarioEn, celdas, eventos };
+if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, fechaValida, FECHA_MIN, FECHA_MAX, normalizar, dinero, pesos, resumen, aportantes, mesversarioEn, celdas, eventos };

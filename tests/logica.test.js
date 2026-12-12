@@ -73,3 +73,13 @@ test('dinero solo acepta pesos enteros, con $ y puntos de miles opcionales', () 
   for (const [s, n] of [['50000', 50000], ['$50.000', 50000], ['50.000,00', 50000], [' $ 1.500.000 ', 1500000]]) assert.strictEqual(L.dinero(s), n, s);
   for (const s of ['12,5', '50.000,50', '1.5', '50,000', '-500', '+5', '12abc', '1.50.000', '', '0']) assert.strictEqual(L.dinero(s), 0, s);
 });
+
+test('normalizar guarda la pareja y las copias antiguas quedan sin ella', () => {
+  assert.strictEqual(L.normalizar({ ...base(), pareja: 'Beto' }).pareja, 'Beto');
+  assert.strictEqual(L.normalizar(base()).pareja, '');
+});
+
+test('aportantes son siempre dos y distintos', () => {
+  const casos = [[{}, ['Yo', 'Mi pareja']], [{ nombre: 'Ana', pareja: 'Beto' }, ['Ana', 'Beto']], [{ nombre: 'Ana', pareja: ' ANA ' }, ['Ana', 'Mi pareja']], [{ pareja: 'yo' }, ['Yo', 'Mi pareja']], [{ nombre: 'mi pareja' }, ['mi pareja', 'Yo']]];
+  for (const [S, esperado] of casos) assert.deepStrictEqual(L.aportantes(S), esperado, JSON.stringify(S));
+});
