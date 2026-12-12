@@ -6,6 +6,9 @@ const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const esFecha = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(parse(s)) === s;
 
+const FECHA_MIN = '2000-01-01', FECHA_MAX = '2100-12-31';
+const fechaValida = s => esFecha(s) && s >= FECHA_MIN && s <= FECHA_MAX; // para lo que se escribe en un campo
+
 const texto = v => typeof v === 'string' ? v : '';
 const idSeguro = v => typeof v === 'string' && /^[\w-]+$/.test(v) ? v : uid();
 const fecha = v => esFecha(v) ? v : '';
@@ -76,4 +79,4 @@ function eventos(S, desde, hasta) {
   return ev.filter(e => e.fecha && e.fecha >= desde && e.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
-if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, normalizar, dinero, pesos, resumen, mesversarioEn, celdas, eventos };
+if (typeof module !== 'undefined') module.exports = { uid, parse, iso, esFecha, fechaValida, FECHA_MIN, FECHA_MAX, normalizar, dinero, pesos, resumen, mesversarioEn, celdas, eventos };

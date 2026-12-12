@@ -49,7 +49,7 @@ function form(title, fields, v, onSave, onDel) {
     const val = esc(v[f.k] ?? '');
     const inp = f.type === 'textarea' ? `<textarea name="${f.k}">${val}</textarea>`
       : f.type === 'select' ? `<select name="${f.k}">${f.opts.map(o => `<option${o === v[f.k] ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`
-      : `<input type="${f.type || 'text'}"${f.mode ? ` inputmode="${f.mode}"` : ''} name="${f.k}" value="${val}">`;
+      : `<input type="${f.type || 'text'}"${f.type === 'date' ? ` min="${FECHA_MIN}" max="${FECHA_MAX}"` : ''}${f.mode ? ` inputmode="${f.mode}"` : ''} name="${f.k}" value="${val}">`;
     return `<label>${esc(f.label)}${f.req ? inp.replace(/^<(\w+)/, '<$1 required') : inp}</label>`;
   }).join('') + `<p class="error" role="alert"></p><div class="row"><button class="btn main" value="ok">Guardar</button><button class="btn" value="x" formnovalidate>Cancelar</button>${onDel ? '<button class="btn del" value="del" type="button" id="del">Borrar</button>' : ''}</div></form>`;
   const fm = d.querySelector('form');
@@ -57,7 +57,7 @@ function form(title, fields, v, onSave, onDel) {
     if (e.submitter && e.submitter.value === 'ok') {
       const o = {}; fields.forEach(f => o[f.k] = fm.elements[f.k].value.trim());
       if (fields.some(f => f.req && !o[f.k])) { e.preventDefault(); return; }
-      const mal = fields.map(f => f.check && f.check(o[f.k], o)).find(Boolean);
+      const mal = fields.map(f => f.type === 'date' && o[f.k] && !fechaValida(o[f.k]) ? 'Revisa la fecha' : f.check && f.check(o[f.k], o)).find(Boolean);
       if (mal) { e.preventDefault(); fm.querySelector('.error').textContent = mal; return; }
       onSave(o); save(); render();
     }

@@ -76,3 +76,12 @@ test('un valor con decimales o signo deja el diálogo abierto con mensaje', () =
   assert.strictEqual(a.enviar({ t: 'Bus', valor: '50.000,00' }), false);
   assert.strictEqual(a.estado().presupuestos[0].gastos[0].valor, 50000);
 });
+
+test('una fecha imposible o fuera de rango no se guarda', () => {
+  const a = montar({ datos: datos() });
+  a.ir('fechas'); a.pulsar({}, 'x'); a.ver('edit("fechas")');
+  assert.match(a.$('dlg').innerHTML, /type="date"[^>]*min="2000-01-01" max="2100-12-31"|min="2000-01-01" max="2100-12-31"[^>]*name="fecha"/);
+  for (const fecha of ['2030-02-30', '0202-03-01', '20301-01-01']) assert.strictEqual(a.enviar({ t: 'Cena', fecha }), true, fecha);
+  assert.deepStrictEqual(a.estado().fechas, []);
+  assert.strictEqual(a.enviar({ t: 'Cena', fecha: '2030-03-20' }), false);
+});
