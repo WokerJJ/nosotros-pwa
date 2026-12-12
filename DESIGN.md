@@ -123,6 +123,7 @@ Objetivos ≥ 44 px, `lang="es"`, etiquetas en los inputs, foco visible (contorn
 | D12 | Cada nota es privada (por defecto) o compartida | Transparencia; solo las compartidas salen del celular, al sincronizar |
 | D13 | Iconos Phosphor duotone en vez de emojis (reemplaza D4) | Aspecto propio y coherente; sin dependencia en ejecución |
 | D15 | Título, artista y portada por oEmbed | Sin claves ni servidor; si no hay internet queda el nombre escrito |
+| D17 | Los planes que se repiten guardan cada vez (fecha e id), no un número | Permite deshacer, ver cuándo fue y juntar lo que sumen los dos celulares |
 | D16 | Sincronización con `fetch` y comparación de tres versiones, sin `supabase-js` ni cola | Pocas llamadas no justifican una dependencia; lo pendiente se deduce comparando con lo último sincronizado |
 | D17 | Ante borrar contra editar se conserva; un borrado de la pareja nunca se lleva fotos ni audios | Perder un recuerdo cuesta más que volver a borrarlo |
 | D14 | Fotos y audios en IndexedDB; canciones en línea solo por enlace | `localStorage` no alcanza; no se descarga contenido de Spotify ni YouTube |

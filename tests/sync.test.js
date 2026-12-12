@@ -187,3 +187,15 @@ test('con cambios propios, ese plan de id aleatorio no se borra', () => {
   b.sync();
   assert.strictEqual(b.S.planes[0].notas, 'con abrigo');
 });
+
+test('si los dos suman veces antes de sincronizar, no se pierde ninguna', () => {
+  const base = plan('p', 'Helado', { repite: true, veces: [] });
+  const [a, b] = dos(vacio({ planes: [base] }), vacio());
+  a.sync(); b.sync();
+  a.S.planes[0].veces = ['2030-01-01#aa']; a.S.planes[0].done = true; a.S.planes[0].hecho = '2030-01-01';
+  b.S.planes[0].veces = ['2030-01-02#bb']; b.S.planes[0].done = true; b.S.planes[0].hecho = '2030-01-02';
+  a.sync(); b.sync(); a.sync();
+  for (const c of [a, b]) assert.deepStrictEqual(c.S.planes[0].veces, ['2030-01-01#aa', '2030-01-02#bb']);
+  b.S.planes[0].veces = ['2030-01-01#aa']; b.sync(); a.sync();
+  assert.deepStrictEqual(a.S.planes[0].veces, ['2030-01-01#aa'], 'deshacer también viaja');
+});

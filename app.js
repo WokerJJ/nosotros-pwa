@@ -43,6 +43,7 @@ function load() {
   return seed();
 }
 let S = load(), tab = 'planes', filtro = null, abierto = null; // filtro: categoría abierta; abierto: id del presupuesto en detalle
+let latido = null; // plan recién sumado: se anima una vez
 let sel = iso(new Date()), mes = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 const $ = id => document.getElementById(id);
@@ -108,8 +109,15 @@ function render() {
   pintarFotos();
   completarVisibles();
   enfocar(foco);
+  latido = null;
 }
-const filaPlan = p => `<div class="it${p.done ? ' done' : ''}"><input type="checkbox" class="corazon" aria-label="Hecho: ${esc(p.t)}" data-c="${p.id}"${p.done ? ' checked' : ''}><button class="t" data-plan="${p.id}"><b>${esc(p.t)}</b>${p.done && p.hecho ? `<small>Hecho el ${legible(p.hecho, hoyISO())}</small>` : p.fecha ? `<small>${legible(p.fecha, hoyISO())} · ${cuando(diff(p.fecha, hoyISO()))}</small>` : ''}${p.fotos.length || p.canciones.length ? `<small>${p.fotos.length ? `${ICO.foto}${p.fotos.length}<span class="sr"> foto${p.fotos.length === 1 ? '' : 's'}</span>` : ''} ${p.canciones.length ? `${ICO.nota}${p.canciones.length}<span class="sr"> ${p.canciones.length === 1 ? 'canción' : 'canciones'}</span>` : ''}</small>` : ''}</button></div>`;
+const vecesTxt = n => n === 1 ? '1 vez' : `${n} veces`;
+// Un plan que se repite suma con cada toque; los demás se marcan una sola vez.
+const corazon = p => p.repite
+  ? `<button class="sumar${p.veces.length ? ' con' : ''}${p.id === latido ? ' latido' : ''}" data-mas="${p.id}" aria-label="Sumar una vez: ${esc(p.t)}. Van ${vecesTxt(p.veces.length)}"><i aria-hidden="true">${p.veces.length ? '♥' : '♡'}</i><b aria-hidden="true">${p.veces.length || '+'}</b></button>`
+  : `<input type="checkbox" class="corazon" aria-label="Hecho: ${esc(p.t)}" data-c="${p.id}"${p.done ? ' checked' : ''}>`;
+const tachado = p => p.done && !p.repite ? ' done' : '';
+const filaPlan = p => `<div class="it${tachado(p)}">${corazon(p)}<button class="t" data-plan="${p.id}"><b>${esc(p.t)}</b>${p.repite && p.done ? `<small>${vecesTxt(p.veces.length)} · la última el ${legible(p.hecho, hoyISO())}</small>` : p.done && p.hecho ? `<small>Hecho el ${legible(p.hecho, hoyISO())}</small>` : p.fecha ? `<small>${legible(p.fecha, hoyISO())} · ${cuando(diff(p.fecha, hoyISO()))}</small>` : ''}${p.fotos.length || p.canciones.length ? `<small>${p.fotos.length ? `${ICO.foto}${p.fotos.length}<span class="sr"> foto${p.fotos.length === 1 ? '' : 's'}</span>` : ''} ${p.canciones.length ? `${ICO.nota}${p.canciones.length}<span class="sr"> ${p.canciones.length === 1 ? 'canción' : 'canciones'}</span>` : ''}</small>` : ''}</button></div>`;
 const categorias = () => [...new Set([...Object.keys(CATS), ...S.planes.map(p => p.cat)])];
 const avance = ps => `<span class="bar"><i style="width:${ps.length ? ps.filter(p => p.done).length / ps.length * 100 : 0}%"></i></span>`;
 function vPlanes() {
@@ -183,7 +191,8 @@ function vZona() {
 }
 
 // --- acciones ---
-const planF = it => [it ? { k: 't', label: 'Plan', req: 1 } : { k: 't', label: 'Plan (uno por línea para agregar varios)', type: 'textarea', req: 1 }, { k: 'cat', label: 'Categoría', type: 'select', opts: categorias() }, { k: 'nueva', label: 'O una categoría nueva (opcional)' }, { k: 'fecha', label: 'Fecha (opcional)', type: 'date' }, ...(it && it.done ? [{ k: 'hecho', label: 'Lo hicimos el', type: 'date' }] : []), { k: 'notas', label: 'Notas', type: 'textarea' }];
+const UNA_VEZ = 'No, se hace una vez', CADA_VEZ = 'Sí, contar cada vez';
+const planF = it => [it ? { k: 't', label: 'Plan', req: 1 } : { k: 't', label: 'Plan (uno por línea para agregar varios)', type: 'textarea', req: 1 }, { k: 'cat', label: 'Categoría', type: 'select', opts: categorias() }, { k: 'nueva', label: 'O una categoría nueva (opcional)' }, { k: 'fecha', label: 'Fecha (opcional)', type: 'date' }, { k: 'repite', label: '¿Se repite?', type: 'select', opts: [UNA_VEZ, CADA_VEZ] }, ...(it && it.done && !it.repite ? [{ k: 'hecho', label: 'Lo hicimos el', type: 'date' }] : []), { k: 'notas', label: 'Notas', type: 'textarea' }];
 const fechaF = [{ k: 't', label: 'Qué', req: 1 }, { k: 'fecha', label: 'Fecha', type: 'date', req: 1 }];
 const notaF = [{ k: 't', label: 'Título', req: 1 }, { k: 'tag', label: 'Etiqueta', type: 'select', opts: TAGS }, { k: 'txt', label: 'Nota', type: 'textarea' }, { k: 'vis', label: 'Quién la puede ver', type: 'select', opts: ['Privada', 'Compartida'] }];
 const listaF = [{ k: 't', label: 'Nombre de la lista', req: 1 }];
@@ -191,14 +200,20 @@ const presuF = [{ k: 't', label: 'Para qué', req: 1 }, { k: 'tipo', label: 'Tip
 function edit(kind, id, base = {}) {
   const arr = S[kind], it = arr.find(x => x.id === id);
   const cfg = { planes: ['Plan', planF(it)], fechas: ['Fecha', fechaF], notas: ['Nota', notaF], presupuestos: ['Presupuesto', presuF], listas: ['Lista', listaF] }[kind];
-  form(cfg[0], cfg[1], it || (kind === 'notas' ? { tag: TAGS[0] } : kind === 'planes' ? { cat: filtro ?? 'Citas románticas' } : base), o => {
-    const { nueva, ...datos } = o;
+  form(cfg[0], cfg[1], (it && kind === 'planes' ? { ...it, repite: it.repite ? CADA_VEZ : UNA_VEZ } : it) || (kind === 'notas' ? { tag: TAGS[0] } : kind === 'planes' ? { cat: filtro ?? 'Citas románticas' } : base), o => {
+    const { nueva, repite, ...datos } = o;
+    const cuenta = repite === CADA_VEZ;
     if (nueva) datos.cat = nueva;
     const dejaDeCompartir = it?.vis === 'Compartida' && datos.vis === 'Privada' && (sesion() || localStorage.getItem('nosotros.pareja'));
-    if (it) Object.assign(it, datos);
+    if (it) {
+      Object.assign(it, datos);
+      // Lo que ya estaba hecho cuenta como la primera vez.
+      if (cuenta && !it.repite) { it.repite = true; ponerVeces(it, it.done ? [`${it.hecho || hoyISO()}#${uid()}`] : []); }
+      else if (!cuenta && it.repite) it.repite = false;
+    }
     else for (const t of kind === 'planes' ? lineas(datos.t) : [datos.t]) {
       const extra = { planes: { done: false, hecho: '', fotos: [], canciones: [] }, presupuestos: { gastos: [], aportes: [] }, listas: { canciones: [] } }[kind];
-      const item = { id: uid(), ...extra, ...datos, ...(t !== undefined && { t }) };
+      const item = { id: uid(), ...extra, ...datos, ...(t !== undefined && { t }), ...(cuenta && { repite: true, veces: [] }) };
       arr.push(item);
       if (kind === 'presupuestos') abierto = item.id;
       if (kind === 'listas') listaAbierta = item.id;
@@ -209,6 +224,14 @@ function edit(kind, id, base = {}) {
 $('app').onclick = e => {
   const t = e.target, c = t.closest('[data-e]'), f = t.closest('[data-f]');
   if (t.dataset.c) { const p = S.planes.find(x => x.id === t.dataset.c); p.done = t.checked; if (t.checked && !p.hecho) p.hecho = hoyISO(); save(); render(); }
+  else if (t.closest('[data-mas]')) {
+    const p = S.planes.find(x => x.id === t.closest('[data-mas]').dataset.mas);
+    ponerVeces(p, [...p.veces, `${hoyISO()}#${uid()}`]); latido = p.id; save(); render(); navigator.vibrate?.(30);
+  }
+  else if (t.closest('[data-menos]')) {
+    const p = S.planes.find(x => x.id === t.closest('[data-menos]').dataset.menos);
+    if (confirm('¿Quitar la última vez?')) { ponerVeces(p, p.veces.slice(0, -1)); save(); render(); }
+  }
   else if (clicRecuerdos(t)) return;
   else if (f) { filtro = f.dataset.f; render(); }
   else if (t.closest('[data-cats]')) { filtro = null; render(); }
