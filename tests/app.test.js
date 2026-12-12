@@ -907,3 +907,19 @@ test('una foto que la pareja borró y vuelve con una copia importada se vuelve a
   await sincronizarYa(a);
   assert.strictEqual(subidasA(srv, 'f1'), 2, 'ya subida, no se repite');
 });
+
+const conRepetible = extra => ({ ...datos(), planes: [{ id: 'h', cat: 'Citas románticas', t: 'Helado', done: false, fecha: '', notas: '', hecho: '', fotos: [], canciones: [], repite: true, veces: [], ...extra }] });
+function cambiarRepite(a, repite, id = 'h') {
+  a.ver(`edit("planes", "${id}")`);
+  a.enviar({ t: 'Helado', cat: 'Citas románticas', repite });
+  return a.estado().planes[0];
+}
+const SE_REPITE = 'Sí, contar cada vez', UNA_SOLA = 'No, se hace una vez';
+
+test('volver a activar "¿Se repite?" conserva las veces', () => {
+  const veces = ['2030-01-01#aa', '2030-02-01#bb'];
+  const a = montar({ datos: conRepetible({ veces, done: true, hecho: '2030-02-01' }) });
+  cambiarRepite(a, UNA_SOLA);
+  const p = cambiarRepite(a, SE_REPITE);
+  assert.deepStrictEqual([p.veces, p.done, p.hecho], [veces, true, '2030-02-01']);
+});

@@ -207,8 +207,8 @@ function edit(kind, id, base = {}) {
     const dejaDeCompartir = it?.vis === 'Compartida' && datos.vis === 'Privada' && (sesion() || localStorage.getItem('nosotros.pareja'));
     if (it) {
       Object.assign(it, datos);
-      // Lo que ya estaba hecho cuenta como la primera vez.
-      if (cuenta && !it.repite) { it.repite = true; ponerVeces(it, it.done ? [`${it.hecho || hoyISO()}#${uid()}`] : []); }
+      // Las veces ya contadas se conservan; si no hay, lo que ya estaba hecho cuenta como la primera.
+      if (cuenta && !it.repite) { it.repite = true; ponerVeces(it, it.veces?.length ? it.veces : it.done ? [`${it.hecho || hoyISO()}#${uid()}`] : []); }
       else if (!cuenta && it.repite) it.repite = false;
     }
     else for (const t of kind === 'planes' ? lineas(datos.t) : [datos.t]) {
