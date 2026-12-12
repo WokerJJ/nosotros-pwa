@@ -188,11 +188,18 @@ async function sincronizar(local, aplicarUnion) {
   const omitidos = new Set(grandes.map(f => f.id));
   const fuera = f => omitidos.has(f.id) || omitidos.has(f.padre_id); // ni los hijos de un contenedor omitido
   const filas = r.subir.filter(f => !fuera(f)).map(f => ({ pareja_id: mio.pareja_id, id: f.id, tipo: f.tipo, padre_id: f.padre_id, datos: f.datos, borrado: f.borrado }));
-  for (let i = 0; i < filas.length; i += 500)
-    await pedir('/rest/v1/elementos?on_conflict=pareja_id,id', { token, cuerpo: filas.slice(i, i + 500), cabeceras: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
-  // Lo que no subió conserva la base anterior: sigue pendiente, no "nuevo".
-  r.subir.filter(fuera).forEach(({ id }) => { if (id in previa) r.base[id] = previa[id]; else delete r.base[id]; });
-  localStorage.setItem(BASE, JSON.stringify({ usuario, pareja: mio.pareja_id, ids: r.base })); // solo si todo se subió
+  // La base se guarda por partes, para que un corte no haga olvidar lo ya recibido o subido.
+  // Lo pendiente conserva la base anterior: sigue pendiente, no "nuevo".
+  const ids = { ...r.base };
+  r.subir.forEach(({ id }) => { if (id in previa) ids[id] = previa[id]; else delete ids[id]; });
+  const anotar = () => localStorage.setItem(BASE, JSON.stringify({ usuario, pareja: mio.pareja_id, ids }));
+  anotar();
+  for (let i = 0; i < filas.length; i += 500) {
+    const lote = filas.slice(i, i + 500);
+    await pedir('/rest/v1/elementos?on_conflict=pareja_id,id', { token, cuerpo: lote, cabeceras: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+    lote.forEach(({ id }) => { if (id in r.base) ids[id] = r.base[id]; else delete ids[id]; });
+    anotar();
+  }
   return { subidas: filas.length, grandes: grandes.length };
 }
 

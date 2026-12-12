@@ -474,7 +474,7 @@ function servidorFalso() {
     if (url.includes('/auth/v1/logout')) return respuesta(204);
     if (url.includes('/miembros')) return respuesta(200, [{ pareja_id: srv.pareja }]);
     if (!cuerpo) return respuesta(200, [...srv.filas.values()].map(f => structuredClone(f)));
-    const hechas = cuerpo.filter(f => !srv.filas.has(f.id) || srv.filas.get(f.id).version === f.version);
+    const hechas = cuerpo.filter(f => !srv.filas.has(f.id) || f.version === undefined || srv.filas.get(f.id).version === f.version);
     for (const f of hechas) srv.filas.set(f.id, { ...structuredClone(f), ...(f.version !== undefined && { version: srv.filas.has(f.id) ? f.version + 1 : f.version }) });
     return respuesta(201, hechas.map(f => ({ id: f.id })));
   };
@@ -531,4 +531,29 @@ test('no se suben los hijos de un contenedor omitido', async () => {
   assert.ok(!srv.filas.has('v') && !srv.filas.has('g'));
   assert.ok(!('g' in JSON.parse(a.almacen['nosotros.base']).ids));
   assert.strictEqual(a.estado().presupuestos[0].gastos.length, 1);
+});
+
+const subidas = srv => srv.pedidos.filter(p => p.url.includes('on_conflict'));
+const fallaSubida = url => url.includes('on_conflict') && 500;
+
+test('si la subida falla, lo recibido ya quedó en la base: borrarlo después sí se comparte', async () => {
+  const srv = servidorFalso();
+  srv.filas.set('q', { id: 'q', tipo: 'plan', padre_id: null, borrado: false, version: 1, datos: { cat: 'x', t: 'De la pareja' } });
+  srv.falla = fallaSubida;
+  const a = await conectado(srv);
+  assert.strictEqual(a.estado().planes.length, 2);
+  a.ver("S.planes = S.planes.filter(p => p.id !== 'q'); save()");
+  srv.falla = null;
+  await sincronizarYa(a);
+  assert.strictEqual(a.estado().planes.length, 1);
+  assert.strictEqual(srv.filas.get('q').borrado, true);
+});
+
+test('la base se guarda después de cada lote subido', async () => {
+  const srv = servidorFalso();
+  let lotes = 0;
+  srv.falla = url => url.includes('on_conflict') && ++lotes === 2 && 500;
+  const notas = Array.from({ length: 600 }, (_, i) => ({ id: 'n' + i, t: 'Nota', vis: 'Compartida' }));
+  const a = await conectado(srv, { ...datos(), presupuestos: [], notas });
+  assert.strictEqual(Object.keys(JSON.parse(a.almacen['nosotros.base']).ids).length, 500);
 });
