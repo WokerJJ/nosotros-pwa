@@ -138,3 +138,27 @@ test('lo marcado soloAqui no se sube ni se pierde al normalizar', () => {
   assert.ok(S.planes[0].soloAqui && S.listas[0].soloAqui);
   assert.deepStrictEqual(aFilas(S), {});
 });
+
+test('nada de lo que llegue pisa una nota que aquí es privada; la lápida se reenvía vacía', () => {
+  const nota = { id: 'n', t: 'Regalo', tag: 'De ti', txt: 'algo', vis: 'Compartida' };
+  const [a, b, s] = enPar({ notas: [nota] });
+  a.S.notas[0].vis = 'Privada'; a.S.notas[0].txt = 'sorpresa'; a.sync();
+  b.S.notas[0].txt = 'edición sin internet'; // B aún no sabe que ahora es privada
+  b.sync();
+  assert.strictEqual(s.get('n').borrado, false);
+  a.sync();
+  assert.deepStrictEqual([a.S.notas[0].vis, a.S.notas[0].txt], ['Privada', 'sorpresa']);
+  assert.ok(s.get('n').borrado);
+  assert.deepStrictEqual(s.get('n').datos, {});
+  b.sync(); a.sync();
+  assert.strictEqual(b.S.notas.length, 0);
+  assert.strictEqual(a.S.notas[0].txt, 'sorpresa');
+});
+
+test('una nota privada se protege aunque no haya base', () => {
+  const s = new Map([['n', { id: 'n', tipo: 'nota', padre_id: null, borrado: false, datos: { t: 'X', tag: '', txt: 'remoto', vis: 'Compartida' } }]]);
+  const a = celular(s, vacio({ notas: [{ id: 'n', t: 'X', tag: '', txt: 'mío', vis: 'Privada' }] }));
+  a.sync();
+  assert.strictEqual(a.S.notas[0].txt, 'mío');
+  assert.ok(s.get('n').borrado);
+});

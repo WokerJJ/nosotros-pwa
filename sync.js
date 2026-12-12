@@ -90,11 +90,17 @@ function unir(S, base, remotas) {
   const L = aFilas(nuevo), R = Object.fromEntries(remotas.map(r => [r.id, r]));
   const subir = [], sobran = [], sig = {};
   const { volver, revivir } = conservar(L, base, R);
+  const privadas = new Set(nuevo.notas.filter(n => n.vis !== 'Compartida').map(n => n.id));
   const orden = f => (COLECCION[(f || {}).tipo] ? 0 : 1); // primero los contenedores
   const ids = [...new Set([...Object.keys(R), ...Object.keys(L), ...Object.keys(base)])].sort((a, b) => orden(R[a] || L[a]) - orden(R[b] || L[b]));
   for (const id of ids) {
     const l = L[id], r = R[id], b = volver.has(id) ? undefined : base[id], vivo = r && !r.borrado;
     let queda = l;
+    if (privadas.has(id)) { // nada remoto se aplica sobre una nota privada
+      if (vivo) subir.push({ ...r, datos: {}, borrado: true });
+      if (r || b) sig[id] = BORRADO;
+      continue;
+    }
     const padre = (l || r)?.padre_id;
     if (padre && contenedor(nuevo, padre)?.soloAqui) { if (r?.borrado) sig[id] = BORRADO; continue; }
     if (revivir.has(id) && l && r?.borrado) subir.push({ ...l, borrado: false });
