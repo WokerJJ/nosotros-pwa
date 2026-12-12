@@ -88,7 +88,10 @@ function form(title, fields, v, onSave, onDel) {
 function render() {
   diaPintado = hoyISO();
   const foco = selector(document.activeElement), scrollChips = $('app').querySelector('.chips')?.scrollLeft;
-  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+  document.querySelectorAll('nav button').forEach(b => {
+    b.classList.toggle('on', b.dataset.t === tab);
+    if (b.dataset.t === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
   $('h1').textContent = S.nombre ? `Hola, ${S.nombre} 💜` : 'Nosotros 💜';
   const ini = S.fechas.find(f => f.id === 'inicio');
   const hay = ini && ini.fecha, n = hay ? Math.max(0, -diff(ini.fecha, hoyISO())) : 0;

@@ -210,3 +210,9 @@ test('el diálogo se nombra con su título', () => {
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), /<dialog id="dlg" aria-labelledby="dlg-titulo">/);
   assert.match(a.$('dlg').innerHTML, /<h3 id="dlg-titulo">Nota</);
 });
+
+test('la pestaña activa se anuncia con aria-current', () => {
+  const a = montar({ datos: datos() });
+  a.ir('presu');
+  assert.deepStrictEqual(a.nav.map(b => b.attrs['aria-current']), [undefined, undefined, 'page', undefined]);
+});
