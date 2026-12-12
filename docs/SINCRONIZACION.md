@@ -1,6 +1,6 @@
 # Sincronización entre los dos celulares (diseño)
 
-Estado: **propuesto, sin implementar**. El SQL de este documento no se ha ejecutado todavía.
+Estado: **propuesto, sin implementar**. El SQL no se ha ejecutado todavía.
 
 ## Objetivo
 Que los dos vean y editen lo mismo, sin perder el "offline primero": la app sigue funcionando sin internet y se pone al día cuando vuelve.
@@ -34,49 +34,7 @@ Una sola tabla de elementos con el contenido en `jsonb`, en vez de una tabla por
 
 Gastos, aportes, canciones y fotos son **filas propias** con `padre_id`. Así, si los dos agregan un aporte sin internet, quedan los dos. Si fueran parte del presupuesto, uno pisaría al otro.
 
-```sql
-create table parejas (id uuid primary key default gen_random_uuid());
-
-create table miembros (
-  usuario_id uuid primary key references auth.users on delete cascade,
-  pareja_id  uuid not null references parejas on delete cascade,
-  nombre     text not null
-);
-
-create table elementos (
-  pareja_id uuid not null references parejas on delete cascade,
-  id        text not null,
-  tipo      text not null check (tipo in ('plan','fecha','nota','lista','cancion','presupuesto','gasto','aporte','foto')),
-  padre_id  text,
-  datos     jsonb not null default '{}',
-  borrado   boolean not null default false,
-  cambiado  timestamptz not null default now(),
-  primary key (pareja_id, id)
-);
-create index on elementos (pareja_id, cambiado);
-
--- La hora la pone el servidor: los relojes de los celulares pueden estar mal.
-create function sellar() returns trigger language plpgsql as
-$$ begin new.cambiado := now(); return new; end $$;
-create trigger sellar before insert or update on elementos for each row execute function sellar();
-
--- security definer: evita que la política de miembros se consulte a sí misma.
-create function mi_pareja() returns uuid language sql stable security definer set search_path = public as
-$$ select pareja_id from miembros where usuario_id = auth.uid() $$;
-
-alter table parejas   enable row level security;
-alter table miembros  enable row level security;
-alter table elementos enable row level security;
-
-create policy ver_pareja   on parejas   for select to authenticated using (id = mi_pareja());
-create policy ver_miembros on miembros  for select to authenticated using (pareja_id = mi_pareja());
-create policy ver          on elementos for select to authenticated using (pareja_id = mi_pareja());
-create policy crear        on elementos for insert to authenticated with check (pareja_id = mi_pareja());
-create policy editar       on elementos for update to authenticated using (pareja_id = mi_pareja()) with check (pareja_id = mi_pareja());
--- Sin política de borrado: se marca `borrado`, para que el otro celular se entere.
-
-alter publication supabase_realtime add table elementos;
-```
+El esquema, los permisos y las políticas están en [`supabase/esquema.sql`](../supabase/esquema.sql); la prueba de que un tercero no ve nada, en [`supabase/prueba_acceso.sql`](../supabase/prueba_acceso.sql).
 
 Fotos: depósito **privado** `fotos`, ruta `<pareja_id>/<id>.jpg`, con políticas que exigen que la primera carpeta sea `mi_pareja()`. Ya se reducen a 1280 px antes de guardarse.
 
