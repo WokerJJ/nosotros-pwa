@@ -238,3 +238,11 @@ test('el calendario de otro mes no mezcla lo que viene desde hoy', () => {
   a.pulsar({ m: '1' });
   assert.doesNotMatch(a.$('app').innerHTML, /Desde hoy|Grado/);
 });
+
+test('en una instalación nueva se puede abrir una categoría y un plan', () => {
+  const a = montar();
+  a.pulsar({ f: 'Citas románticas' });
+  const plan = a.estado().planes[0];
+  a.pulsar({ plan: plan.id });
+  assert.match(a.$('app').innerHTML, /Fotos[\s\S]*Canciones/);
+});
