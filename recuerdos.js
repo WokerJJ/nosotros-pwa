@@ -72,6 +72,7 @@ async function subir(archivos, tipo, idDuenio, preparar, anotar) {
       const d = S[tipo].find(x => x.id === idDuenio);
       if (!d) { await borrarArchivo(i); alert('No se guardó el archivo: el plan o la lista ya no existe.'); break; }
       anotar(d, i, f); save();
+      pedirPersistencia().catch(() => {}); // sin await: no frena las siguientes
     }
   } catch (e) { alert('No se pudo guardar el archivo (¿sin espacio?).'); }
   render();

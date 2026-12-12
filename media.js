@@ -16,6 +16,15 @@ const guardarArchivo = (id, blob) => almacen('readwrite', s => s.put(blob, id));
 const leerArchivo = id => almacen('readonly', s => s.get(id));
 const borrarArchivo = id => almacen('readwrite', s => s.delete(id));
 
+// Pide que el navegador no borre las fotos y audios si le falta espacio (una vez por sesión).
+let persistenciaPedida = false;
+async function pedirPersistencia() {
+  if (persistenciaPedida || !navigator.storage?.persist) return;
+  persistenciaPedida = true;
+  if (await navigator.storage.persisted?.() || await navigator.storage.persist()) return;
+  alert('El navegador puede borrar tus fotos y audios si le falta espacio. Instala la app y exporta una copia de vez en cuando.');
+}
+
 // Reduce la foto para no llenar el celular.
 async function reducir(archivo, max = 1280) {
   const img = await createImageBitmap(archivo), k = Math.min(1, max / Math.max(img.width, img.height));

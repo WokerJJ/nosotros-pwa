@@ -72,6 +72,7 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 - **Datos ilegibles:** aviso (`.note`) arriba con "Descargar copia dañada"; el botón sigue disponible en Mi zona.
 - **Importar copia:** la confirmación muestra los conteos actuales y los del archivo; antes de reemplazar se guarda un respaldo, descargable en Mi zona ("Descargar respaldo previo").
 - **Exportar copia:** si no se puede leer, se avisa y no se descarga; si faltan fotos en el celular, la copia se descarga y se avisa cuántas.
+- **Almacenamiento:** al guardar el primer archivo se pide persistencia al navegador; si la niega, un aviso lo explica.
 - **Botón +:** 56 px, abajo a la derecha; su acción depende de la pestaña; dentro de un presupuesto agrega un aporte.
 - **Navegación:** Planes · Calendario · Música · Ahorros · Mi zona, con iconos de `iconos.js`. Activa = rosa y 600. "Ahorros" es el nombre corto de presupuestos.
 - **Diálogos:** `<dialog>` nativo; Guardar / Cancelar / Borrar. Un dato no válido deja el diálogo abierto con el motivo en `--del` encima de los botones.

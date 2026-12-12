@@ -355,3 +355,11 @@ test('borrar un plan borra sus fotos guardadas', async () => {
   await esperar();
   assert.strictEqual(a.archivos.size, 0);
 });
+
+test('al guardar el primer archivo se pide almacenamiento persistente y se avisa si lo niegan', async () => {
+  let pedidos = 0;
+  const a = enLista(montar({ datos: conLista(), navigator: { storage: { persisted: async () => false, persist: async () => { pedidos++; return false; } } } }));
+  await subirAudios(a, [audio, audio]); await subirAudios(a); await esperar();
+  assert.strictEqual(pedidos, 1);
+  assert.strictEqual(a.mensajes.filter(m => /puede borrar/.test(m)).length, 1);
+});
