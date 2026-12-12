@@ -147,7 +147,8 @@ async function pedir(ruta, { token, cuerpo, cabeceras } = {}) {
 
 const guardarSesion = r => localStorage.setItem(SESION, JSON.stringify({ usuario: r.user.id, correo: r.user.email, token: r.access_token, renovar: r.refresh_token, vence: Date.now() + r.expires_in * 1000 }));
 const entrar = async (correo, clave) => guardarSesion(await pedir('/auth/v1/token?grant_type=password', { cuerpo: { email: correo, password: clave } }));
-const salir = () => { localStorage.removeItem(SESION); localStorage.removeItem(BASE); };
+// La base se conserva: al volver a entrar hace falta para saber qué se borró aquí mientras tanto.
+const salir = () => localStorage.removeItem(SESION);
 
 async function tokenVigente() {
   const s = sesion();
@@ -176,7 +177,9 @@ async function sincronizar(local, aplicarUnion) {
   let guardada; try { guardada = JSON.parse(localStorage.getItem(BASE)); } catch (e) { guardada = null; }
   const S = local();
   if (!S) return null; // ocupado: se intenta después
-  const r = unir(S, guardada && guardada.usuario === usuario ? guardada.ids : {}, remotas);
+  // La base solo vale para el mismo usuario y la misma pareja.
+  const mia = guardada && guardada.usuario === usuario && (guardada.pareja ?? mio.pareja_id) === mio.pareja_id;
+  const r = unir(S, mia ? guardada.ids : {}, remotas);
   aplicarUnion(r.S, r.sobran);
   // El servidor rechaza filas enormes: se dejan en este celular en vez de frenar todo.
   const grandes = r.subir.filter(f => JSON.stringify(f.datos).length > 12000);
@@ -184,7 +187,7 @@ async function sincronizar(local, aplicarUnion) {
   for (let i = 0; i < filas.length; i += 500)
     await pedir('/rest/v1/elementos?on_conflict=pareja_id,id', { token, cuerpo: filas.slice(i, i + 500), cabeceras: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
   grandes.forEach(f => delete r.base[f.id]);
-  localStorage.setItem(BASE, JSON.stringify({ usuario, ids: r.base })); // solo si todo se subió
+  localStorage.setItem(BASE, JSON.stringify({ usuario, pareja: mio.pareja_id, ids: r.base })); // solo si todo se subió
   return { subidas: filas.length, grandes: grandes.length };
 }
 

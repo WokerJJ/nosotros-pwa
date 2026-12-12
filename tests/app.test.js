@@ -459,3 +459,57 @@ test('conectar desde Mi zona sube lo compartido y deja fuera las notas privadas'
   assert.ok(!('nosotros.sesion' in a.almacen) === false);
   assert.ok(!JSON.stringify(a.almacen).includes('solo-de-prueba'));
 });
+
+// Supabase de mentira: sesión, pareja y la tabla `elementos` en memoria.
+function servidorFalso() {
+  const srv = { filas: new Map(), pedidos: [], pareja: 'pa', vencida: false, falla: null };
+  const respuesta = (status, v) => ({ ok: status < 300, status, text: async () => v === undefined ? '' : JSON.stringify(v) });
+  srv.fetch = async (url, o = {}) => {
+    if (url.startsWith('data:')) return { blob: async () => ({ data: url }) };
+    const cuerpo = o.body && JSON.parse(o.body);
+    srv.pedidos.push({ url, cuerpo, cabeceras: o.headers });
+    const fallo = srv.falla?.(url, cuerpo);
+    if (fallo) return respuesta(fallo);
+    if (url.includes('/auth/v1/token')) return srv.vencida ? respuesta(400) : respuesta(200, { access_token: 't', refresh_token: 'r', expires_in: 3600, user: { id: 'u', email: 'a@prueba.test' } });
+    if (url.includes('/auth/v1/logout')) return respuesta(204);
+    if (url.includes('/miembros')) return respuesta(200, [{ pareja_id: srv.pareja }]);
+    if (!cuerpo) return respuesta(200, [...srv.filas.values()].map(f => structuredClone(f)));
+    const hechas = cuerpo.filter(f => !srv.filas.has(f.id) || srv.filas.get(f.id).version === f.version);
+    for (const f of hechas) srv.filas.set(f.id, { ...structuredClone(f), ...(f.version !== undefined && { version: srv.filas.has(f.id) ? f.version + 1 : f.version }) });
+    return respuesta(201, hechas.map(f => ({ id: f.id })));
+  };
+  return srv;
+}
+const sesionDe = (extra = {}) => JSON.stringify({ usuario: 'u', correo: 'a@prueba.test', token: 't', renovar: 'r', vence: 4e12, ...extra });
+const conPlan = () => ({ ...datos(), presupuestos: [], planes: [{ id: 'p', t: 'Cena', cat: 'x' }] });
+async function conectado(srv, d = conPlan(), almacen = {}) {
+  almacen['nosotros.sesion'] = sesionDe();
+  const a = montar({ datos: d, almacen, globales: { fetch: srv.fetch } });
+  await esperar();
+  return a;
+}
+async function sincronizarYa(a) { a.ir('zona'); a.pulsar({}, 'sinc'); await esperar(); }
+
+test('desconectar o una sesión vencida no borra la base: lo borrado sin sesión sigue borrado', async () => {
+  for (const salida of ['desconectar', 'vencida']) {
+    const srv = servidorFalso(), a = await conectado(srv);
+    if (salida === 'desconectar') { a.ir('zona'); a.pulsar({}, 'salir'); }
+    else { srv.vencida = true; a.almacen['nosotros.sesion'] = sesionDe({ vence: 0 }); await sincronizarYa(a); }
+    assert.ok(!('nosotros.sesion' in a.almacen), salida);
+    a.ver('S.planes = []; save()');
+    srv.vencida = false; a.almacen['nosotros.sesion'] = sesionDe();
+    await sincronizarYa(a);
+    assert.strictEqual(a.estado().planes.length, 0, salida);
+    assert.strictEqual(srv.filas.get('p').borrado, true, salida);
+  }
+});
+
+test('la base de otro usuario o de otra pareja no se usa', async () => {
+  for (const ajena of [{ usuario: 'otro', pareja: 'pa' }, { usuario: 'u', pareja: 'otra' }]) {
+    const srv = servidorFalso();
+    srv.filas.set('p', { id: 'p', tipo: 'plan', padre_id: null, borrado: false, version: 1, datos: { cat: 'x', t: 'Cena' } });
+    const a = await conectado(srv, { ...conPlan(), planes: [] }, { 'nosotros.base': JSON.stringify({ ...ajena, ids: { p: 'algo' } }) });
+    assert.strictEqual(a.estado().planes.length, 1);
+    assert.strictEqual(srv.filas.get('p').borrado, false);
+  }
+});
