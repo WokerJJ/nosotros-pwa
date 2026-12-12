@@ -153,7 +153,10 @@ function unir(S, base, remotas) {
       else if (r) {
         const llenos = Object.fromEntries(Object.entries(r.datos).filter(([, v]) => v !== '' && v !== false && v !== null));
         const datos = { ...l.datos, ...llenos };
-        queda = sumarVeces(nuevo, { ...r, datos }, r); aplicar(nuevo, queda);
+        // Las veces no se pisan: entran las propias de cada lado para juntarlas.
+        const mias = { ...datos };
+        for (const k of ['veces', 'quitadas']) if (l.datos[k]) mias[k] = l.datos[k];
+        queda = sumarVeces(nuevo, { ...r, datos: mias }, r); aplicar(nuevo, queda);
         if (firma(queda.datos) !== firma(r.datos)) subir.push({ ...queda, borrado: false });
       } else subir.push({ ...l, borrado: false });
     } else if (firma(l.datos) !== b) { // cambió aquí
