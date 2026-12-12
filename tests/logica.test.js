@@ -133,3 +133,16 @@ test('un plan hecho sale en el calendario el día en que se hizo', () => {
   const S = { fechas: [], planes: [{ id: 'p', t: 'Cena', fecha: '2030-03-20', hecho: '2030-03-05', done: true }] };
   assert.deepStrictEqual(L.eventos(S, '2030-03-01', '2030-03-31').map(e => e.fecha), ['2030-03-05']);
 });
+
+test('consulta pide los datos del enlace al servicio oficial', () => {
+  assert.strictEqual(L.consulta('https://music.youtube.com/watch?v=16Z4wmlEAmc&drli=1'), 'https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=16Z4wmlEAmc'));
+  assert.match(L.consulta('https://open.spotify.com/intl-es/track/abc123'), /^https:\/\/open\.spotify\.com\/oembed\?url=.*track%2Fabc123$/);
+  assert.strictEqual(L.consulta('https://evil.com/x'), null);
+});
+
+test('datosCancion limpia el artista y solo acepta portadas de YouTube o Spotify', () => {
+  const d = L.datosCancion({ title: 'Tema', author_name: 'Alguien - Topic', thumbnail_url: 'https://i.ytimg.com/vi/abc/hqdefault.jpg' });
+  assert.deepStrictEqual(d, { titulo: 'Tema', artista: 'Alguien', portada: 'https://i.ytimg.com/vi/abc/hqdefault.jpg' });
+  assert.strictEqual(L.datosCancion({ thumbnail_url: 'https://evil.com/x.jpg' }).portada, '');
+  assert.strictEqual(L.datosCancion({ thumbnail_url: 'https://i.ytimg.com/a"onerror=1' }).portada, '');
+});

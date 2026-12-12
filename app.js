@@ -105,6 +105,7 @@ function render() {
   $('fab').setAttribute('aria-label', tab === 'presu' && S.presupuestos.some(p => p.id === abierto) ? 'Agregar aporte' : 'Agregar');
   $('app').innerHTML = aviso + { planes: vPlanes, fechas: vFechas, presu: vPresu, zona: vZona, musica: vMusica }[tab]();
   pintarFotos();
+  completarVisibles();
   enfocar(foco);
 }
 const filaPlan = p => `<div class="it${p.done ? ' done' : ''}"><input type="checkbox" class="corazon" aria-label="Hecho: ${esc(p.t)}" data-c="${p.id}"${p.done ? ' checked' : ''}><button class="t" data-plan="${p.id}"><b>${esc(p.t)}</b>${p.done && p.hecho ? `<small>Hecho el ${legible(p.hecho, hoyISO())}</small>` : p.fecha ? `<small>${legible(p.fecha, hoyISO())} · ${cuando(diff(p.fecha, hoyISO()))}</small>` : ''}${p.fotos.length || p.canciones.length ? `<small>${p.fotos.length ? `${ICO.foto}${p.fotos.length}<span class="sr"> foto${p.fotos.length === 1 ? '' : 's'}</span>` : ''} ${p.canciones.length ? `${ICO.nota}${p.canciones.length}<span class="sr"> ${p.canciones.length === 1 ? 'canción' : 'canciones'}</span>` : ''}</small>` : ''}</button></div>`;
@@ -284,6 +285,7 @@ addEventListener('storage', e => {
   $('dlg').close(); S = load(); render();
 });
 
+$('fab').innerHTML = ICO.mas;
 const PESTANAS = { planes: 'Planes', fechas: 'Calendario', musica: 'Música', presu: 'Ahorros', zona: 'Mi zona' };
 document.querySelectorAll('nav button').forEach(b => { b.innerHTML = ICO[b.dataset.t] + PESTANAS[b.dataset.t]; });
 render();

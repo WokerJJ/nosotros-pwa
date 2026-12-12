@@ -3,7 +3,9 @@
 let planAbierto = null, listaAbierta = null, urls = [];
 
 const boton = (attrs, icono, texto, clase = 'btn') => `<button class="${clase}" ${attrs}>${ICO[icono]}${texto}</button>`;
-const filaCancion = c => `<div class="it">${boton(`data-play="${c.id}" aria-label="Reproducir ${esc(c.t)}"`, 'play', '', 'redondo')}<span class="t"><b>${esc(c.t)}</b><small>${c.pista ? 'En este celular' : enlace(c.url).tipo === 'spotify' ? 'Spotify' : 'YouTube'}</small></span>${boton(`data-quitar="${c.id}" aria-label="Quitar ${esc(c.t)}"`, 'cerrar', '', 'redondo')}</div>`;
+const origen = c => c.pista ? 'En este celular' : enlace(c.url).tipo === 'spotify' ? 'Spotify' : 'YouTube';
+const caratula = c => c.portada ? `<img class="caratula" src="${esc(c.portada)}" alt="" referrerpolicy="no-referrer">` : `<span class="caratula">${ICO.nota}</span>`;
+const filaCancion = c => `<div class="it"><button class="pista" data-play="${c.id}" aria-label="Reproducir ${esc(c.t)}">${caratula(c)}<span class="t"><b>${esc(c.t)}</b><small>${c.artista ? esc(c.artista) + ' · ' : ''}${origen(c)}</small></span>${ICO.play}</button>${boton(`data-quitar="${c.id}" aria-label="Quitar ${esc(c.t)}"`, 'cerrar', '', 'redondo quitar')}</div>`;
 const listaCanciones = a => a.length ? a.map(filaCancion).join('') : '<div class="empty">Sin canciones todavía.</div>';
 
 function vPlan(p) {
@@ -42,7 +44,11 @@ async function reproducir(c, todas) {
   caja.hidden = false;
   if (c.url) {
     const e = enlace(c.url);
-    caja.insertAdjacentHTML('beforeend', `<iframe title="Reproductor de ${e.tipo}" src="${esc(e.embed)}" height="${e.tipo === 'spotify' ? 80 : 180}" allow="autoplay; encrypted-media" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="strict-origin-when-cross-origin"></iframe>`);
+    if (typeof location !== 'undefined' && location.protocol === 'file:') {
+      caja.insertAdjacentHTML('beforeend', '<div class="note">YouTube y Spotify no funcionan al abrir el archivo con doble clic. Abre la app desde su dirección web.</div>');
+      return;
+    }
+    caja.insertAdjacentHTML('beforeend', `<iframe title="Reproductor de ${e.tipo}" src="${esc(e.embed)}" height="${e.tipo === 'spotify' ? 80 : 200}" allow="autoplay; encrypted-media" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="strict-origin-when-cross-origin"></iframe>`);
     return;
   }
   const blob = await leerArchivo(c.pista);
@@ -51,7 +57,7 @@ async function reproducir(c, todas) {
   const a = document.createElement('audio'); a.controls = true; a.src = urlAudio = URL.createObjectURL(blob);
   a.onended = () => { const sig = cola.slice(cola.indexOf(c) + 1).find(x => x.pista); if (sig) reproducir(sig, cola); };
   caja.append(a); a.play().catch(() => {});
-  if (navigator.mediaSession) navigator.mediaSession.metadata = new MediaMetadata({ title: c.t, artist: 'Nosotros' });
+  if (navigator.mediaSession) navigator.mediaSession.metadata = new MediaMetadata({ title: c.t, artist: c.artista || 'Nosotros' });
 }
 function cerrarReproductor() {
   turno++; actual = null; $('player').innerHTML = ''; $('player').hidden = true;
@@ -60,10 +66,38 @@ function cerrarReproductor() {
 
 function nuevaCancion() {
   const d = duenio();
-  form('Agregar canción', [{ k: 't', label: 'Nombre', req: 1 }, { k: 'url', label: 'Enlace de Spotify o YouTube Music', req: 1, mode: 'url', check: v => enlace(v) ? '' : 'Pega el enlace completo (Compartir → Copiar enlace)' }], {}, o => d.canciones.push({ id: uid(), ...o }));
+  form('Agregar canción', [{ k: 'url', label: 'Enlace de Spotify o YouTube Music', req: 1, mode: 'url', check: v => enlace(v) ? '' : 'Pega el enlace completo (Compartir → Copiar enlace)' }, { k: 't', label: 'Nombre (si lo dejas vacío se toma del enlace)' }], {}, o => {
+    const c = { id: uid(), url: o.url, t: o.t || 'Canción' };
+    d.canciones.push(c);
+    completar(c.id, !o.t);
+  });
 }
 
-// El dueño se busca por id después de guardar: S pudo recargarse o el dueño borrarse mientras tanto.
+// Todas las canciones, estén en un plan o en una lista.
+const todasLasCanciones = () => [...S.planes, ...S.listas].flatMap(x => x.canciones || []);
+const consultadas = new Set(); // una consulta por canción y por sesión
+async function completar(id, ponerTitulo) {
+  const c = todasLasCanciones().find(x => x.id === id);
+  if (!c || !c.url || consultadas.has(id) || typeof fetch !== 'function') return;
+  consultadas.add(id);
+  try {
+    const res = await fetch(consulta(c.url));
+    if (!res.ok) return;
+    const info = datosCancion(await res.json());
+    const actualizada = todasLasCanciones().find(x => x.id === id); // S pudo recargarse mientras tanto
+    if (!actualizada) return;
+    if (ponerTitulo && info.titulo) actualizada.t = info.titulo;
+    if (info.artista) actualizada.artista = info.artista;
+    if (info.portada) actualizada.portada = info.portada;
+    save(); render();
+  } catch (e) { consultadas.delete(id); } // sin internet: se intenta de nuevo al volver a abrir
+}
+// Canciones guardadas sin portada (por ejemplo, agregadas sin internet).
+function completarVisibles() {
+  if (tab !== 'musica' && !planAbierto) return;
+  (duenio()?.canciones || []).forEach(c => { if (c.url && !c.portada) completar(c.id, c.t === 'Canción'); });
+}
+
 async function subir(archivos, tipo, idDuenio, preparar, anotar) {
   try {
     for (const f of archivos) {
