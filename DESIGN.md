@@ -69,6 +69,7 @@ Contraste mínimo 4.5:1 en texto. No escribir colores sueltos fuera de `:root`.
 - **Frasco (presupuesto):** frasco de 56×72 con tapa, se llena de abajo arriba (degradado rosa→morado) según ahorrado/total, con el porcentaje. Tarjeta: nombre, tipo, "ahorrado de total" y cuánto falta.
 - **Detalle de presupuesto:** frasco, lista de gastos previstos, lista de aportes (quién y cuánto) y botones "+ Gasto" y "+ Aporte".
 - **Primer uso:** diálogo "¿Quiénes son?" con tu nombre, el de tu pareja y la primera salida (opcional). Se edita en Mi zona con "Nosotros dos". Sin primera salida, el encabezado no muestra contador ni mesversario.
+- **Datos ilegibles:** aviso (`.note`) arriba con "Descargar copia dañada"; el botón sigue disponible en Mi zona.
 - **Botón +:** 56 px, abajo a la derecha; su acción depende de la pestaña.
 - **Navegación:** 📝 Planes · 📅 Calendario · 🫙 Presupuestos · 🔒 Mi zona. Activa = rosa y 600.
 - **Diálogos:** `<dialog>` nativo; Guardar / Cancelar / Borrar. Un dato no válido deja el diálogo abierto con el motivo en `--del` encima de los botones.

@@ -18,9 +18,27 @@ function seed() {
     { id: 'inicio', t: 'Primera salida', fecha: '' }
   ], notas: [], presupuestos: [] };
 }
+const ROTO = KEY + '.roto';
+let danado = false; // en esta sesión se encontraron datos ilegibles
+const copias = prefijo => Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(k => k.startsWith(prefijo)).sort();
+// Guarda una copia con marca de tiempo, sin pisar ninguna anterior.
+function apartar(prefijo, texto) {
+  let marca = Date.now();
+  while (localStorage.getItem(`${prefijo}.${marca}`) !== null) marca++;
+  localStorage.setItem(`${prefijo}.${marca}`, texto);
+}
+function descargar(texto, nombre) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texto], { type: 'application/json' }));
+  a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const descargarUltima = (prefijo, nombre) => descargar(localStorage.getItem(copias(prefijo).pop()), nombre);
+const botonRoto = '<button class="btn" id="roto">Descargar copia dañada</button>';
 function load() {
   const raw = localStorage.getItem(KEY);
-  if (raw) try { return normalizar(JSON.parse(raw)); } catch (e) { localStorage.setItem(KEY + '.roto', raw); } // no perder lo guardado
+  if (raw) try { return normalizar(JSON.parse(raw)); } catch (e) { // no perder lo guardado
+    if (!copias(ROTO).some(k => localStorage.getItem(k) === raw)) apartar(ROTO, raw);
+    danado = true;
+  }
   return seed();
 }
 let S = load(), tab = 'planes', filtro = 'Todas', abierto = null; // abierto: id del presupuesto en detalle
@@ -74,7 +92,8 @@ function render() {
   const hay = ini && ini.fecha, n = hay ? Math.max(0, -diff(ini.fecha)) : 0;
   $('dias').textContent = hay ? `${n} día${n === 1 ? '' : 's'}` : '';
   $('sub').textContent = hay ? `desde nuestra primera salida · mesversario ${cuando(nextMonthly(ini.fecha) ?? 0)}` : '';
-  $('app').innerHTML = { planes: vPlanes, fechas: vFechas, presu: vPresu, zona: vZona }[tab]();
+  const aviso = danado ? `<div class="note" role="alert">⚠️ No pudimos leer tus datos guardados. Apartamos una copia sin cambios: descárgala antes de seguir.<div class="row">${botonRoto}</div></div>` : '';
+  $('app').innerHTML = aviso + { planes: vPlanes, fechas: vFechas, presu: vPresu, zona: vZona }[tab]();
 }
 function vPlanes() {
   const hechos = S.planes.filter(p => p.done).length, n = S.planes.length;
@@ -145,7 +164,7 @@ function mover(kind, id) {
 function vZona() {
   return `<div class="note">🔒 Todo esto vive solo en este celular. Marcar una nota como compartida todavía no la envía: se verá en el otro celular cuando haya sincronización. La copia exportada incluye también las privadas.</div>` +
     (S.notas.length ? S.notas.map(n => `<div class="it"><button class="t" data-e="${n.id}"><b>${esc(n.t)}</b><small><span class="vis${n.vis === 'Compartida' ? ' si' : ''}">${n.vis === 'Compartida' ? '💞 Compartida' : '🔒 Privada'}</span> ${esc(n.tag)}${n.txt ? ' · ' + esc(n.txt.slice(0, 80)) : ''}</small></button></div>`).join('') : '<div class="empty">Sin notas. Toca + para agregar.</div>') +
-    `<div class="row"><button class="btn" id="exp">Exportar copia</button><button class="btn" id="imp">Importar copia</button><button class="btn" id="nom">Nosotros dos</button></div><input type="file" id="file" accept="application/json" hidden>`;
+    `<div class="row"><button class="btn" id="exp">Exportar copia</button><button class="btn" id="imp">Importar copia</button><button class="btn" id="nom">Nosotros dos</button>${!danado && copias(ROTO).length ? botonRoto : ''}</div><input type="file" id="file" accept="application/json" hidden>`;
 }
 
 // --- acciones ---
@@ -177,9 +196,9 @@ $('app').onclick = e => {
   else if (t.closest('[data-d]')) { sel = t.closest('[data-d]').dataset.d; render(); }
   else if (t.closest('[data-m]')) { mes = new Date(mes.getFullYear(), mes.getMonth() + +t.closest('[data-m]').dataset.m, 1); sel = ''; render(); }
   else if (t.id === 'exp') {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' }));
-    a.download = 'nosotros-copia.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    descargar(JSON.stringify(S), 'nosotros-copia.json');
   }
+  else if (t.id === 'roto') descargarUltima(ROTO, 'nosotros-copia-danada.json');
   else if (t.id === 'imp') $('file').click();
   else if (t.id === 'nom') pedirNombres();
 };
@@ -209,5 +228,5 @@ console.assert(cuando(0) === 'hoy' && cuando(1) === 'en 1 día' && cuando(-2) ==
 console.assert(nextMonthly('2000-01-31') !== null, 'nextMonthly()');
 
 render();
-if (!S.nombre || !S.pareja) pedirNombres();
+if (!danado && (!S.nombre || !S.pareja)) pedirNombres();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

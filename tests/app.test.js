@@ -116,3 +116,18 @@ test('desde Mi zona se editan los nombres y la primera salida, aunque la copia n
   assert.deepStrictEqual(a.estado().fechas, [{ id: 'inicio', t: 'Primera salida', fecha: '2030-03-01' }]);
   assert.strictEqual(a.$('dias').textContent, '9 días');
 });
+
+test('con datos dañados avisa, deja descargar la copia y no pisa las anteriores', () => {
+  const a = montar({ crudo: '{roto', almacen: { 'nosotros.v1.roto': 'vieja' } });
+  assert.match(a.$('app').innerHTML, /No pudimos leer/);
+  assert.strictEqual(a.$('dlg').open, false);
+  a.pulsar({}, 'roto');
+  assert.deepStrictEqual(a.descargas, ['{roto']);
+  const copias = () => Object.keys(a.almacen).filter(k => k.startsWith('nosotros.v1.roto.'));
+  assert.match(copias().join(), /^nosotros\.v1\.roto\.\d+$/);
+  assert.strictEqual(a.almacen['nosotros.v1.roto'], 'vieja');
+  montar({ almacen: a.almacen });
+  assert.strictEqual(copias().length, 1, 'recargar no repite la copia');
+  montar({ crudo: '{otro', almacen: a.almacen });
+  assert.strictEqual(copias().length, 2);
+});
